@@ -2,7 +2,7 @@
 
 MetriLLM supports multiple LLM inference backends through the `LLMRuntime` interface. Two dimensions affect benchmark scores:
 
-- **Runtime backend** — the inference engine (Ollama, LM Studio, mlx-lm, llama.cpp, vLLM)
+- **Runtime backend** — the inference engine (Ollama, LM Studio, llama.cpp)
 - **Model format** — the weight format reported by the runtime (for example: GGUF, MLX, Safetensors, ONNX, GGML)
 
 These are independent: a single backend (e.g. LM Studio) can serve both GGUF and MLX models.
@@ -13,9 +13,18 @@ These are independent: a single backend (e.g. LM Studio) can serve both GGUF and
 |------------|--------------------|-----------------|--------------|-----------------|
 | Ollama     | GGUF               | REST `/api`     | 11434        | `ollama serve`  |
 | LM Studio  | Runtime-dependent  | Native REST     | 1234         | `/api/v1/models`|
-| mlx-lm     | MLX                | OpenAI-compat   | 8080         | `/v1/models`    |
 | llama.cpp  | GGUF               | Chat completions | 8080        | `/models`, `/v1/models` |
-| vLLM       | Safetensors, GGUF  | OpenAI-compat   | 8000         | `/v1/models`    |
+
+### Diagnostic coverage and expansion
+
+Only the three runtimes above are accepted by `bench`. The separate [offline document pilot](../README.md#offline-document-pilot-source-checkout) uses llama.cpp's native `/completion` on loopback. A successful response from an OpenAI-compatible endpoint does not identify the model, engine build or accelerator. No adapter currently qualifies a system for a Score v1 ranking.
+
+1. **Ollama** — verify the [generate response](https://docs.ollama.com/api/generate) on each supported build. Require a local model digest, stop reason, input count and an explicit cached count. Test the same input twice. A missing cached count remains unknown.
+2. **LM Studio** — retain [native chat](https://lmstudio.ai/docs/developer/rest/chat). Verify the loaded model, engine and effective context. Match the stop reason and cache evidence to the exact request. Keep version-dependent or absent statistics out of comparisons.
+3. **MLX-LM** — next candidate for Apple silicon. Exercise [the native stack](https://github.com/ml-explore/mlx-lm) on a pinned model revision with a known tokenizer. Measure unified memory separately. A GGUF and an MLX conversion remain distinct identities.
+4. **vLLM** — next candidate for a Linux GPU host. Exercise [the serving API](https://docs.vllm.ai/en/latest/serving/openai_compatible_server/) with fixed concurrency, tensor parallelism and prefix-cache settings. Keep throughput under concurrent load separate from a single-user run.
+
+For each candidate, record a natural stop, output cap, deadline, cold and warm cache and unavailable metadata. Confirm local-only behavior, abort, release of resources, JSON and MCP compatibility, and repeat on native hardware. Admit descriptive diagnostics first. Ranking requires a separate controlled campaign.
 
 LM Studio notes:
 - MetriLLM now uses LM Studio's native REST API, including `/api/v1/chat` for inference and `/api/v1/models` for primary model discovery.
@@ -81,7 +90,7 @@ MetriLLM stores the exact runtime-reported format when available. If the backend
 
 ```typescript
 export interface LLMRuntime {
-  name: string;              // "ollama" | "lm-studio" | "mlx" | "llamacpp" | "vllm"
+  name: string;              // "ollama" | "lm-studio" | "llama-cpp"
   modelFormat?: string;      // runtime default format hint (not the exact per-model saved format)
   generate(...): Promise<GenerateResult>;
   generateStream(...): Promise<GenerateResult>;
@@ -128,15 +137,15 @@ These are populated from `RunMetadata.runtimeBackend` and `RunMetadata.modelForm
 
 2. **Create client module** — `src/core/<backend>-client.ts` for low-level API calls
 
-3. **Register in factory** — Add backend to a factory/switch in CLI option handling
+3. **Register in factory** — Add the backend to the runtime factory in `src/core/runtime.ts`
 
-4. **Add CLI option** — `--backend <name>` option in `src/commands/bench.ts`
+4. **Add CLI option** — `--backend <name>` in `src/cli-main.ts` and the interactive menu
 
 5. **Populate metadata** — `getRuntimeName()` is auto-populated via the runtime proxy; exact `modelFormat` should come from per-model runtime metadata when available
 
 6. **Add tests** — Unit tests for the new runtime, integration test with mocked API
 
-7. **Update types** — Add backend name to `RunMetadata.runtimeBackend` JSDoc union
+7. **Update types** — Extend `SUPPORTED_RUNTIME_BACKENDS` in `src/types.ts` and check MCP runtime validation
 
 8. **Update companion site** — Mirror type changes in `metrillm-web`
 

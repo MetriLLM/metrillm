@@ -203,7 +203,7 @@ export interface RunMetadata {
   benchmarkSpecVersion: string;
   promptPackVersion: string;
   runtimeVersion: string;    // Ollama version (e.g. "0.5.12")
-  runtimeBackend?: string;   // "ollama" | "lm-studio" | "mlx" | "llama-cpp" | "vllm"
+  runtimeBackend?: string;   // Stored names can predate SUPPORTED_RUNTIME_BACKENDS.
   modelFormat?: string;      // exact runtime-reported format, for example: gguf, mlx, safetensors, onnx, ggml
   benchmarkProfile?: BenchmarkProfileMetadata;
   rawLogHash: string;        // SHA-256 hex digest of the serialised result (excl. this field)

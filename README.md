@@ -57,7 +57,15 @@ Sharing publishes the benchmark. If a response is lost, retry the same saved fil
 
 Self-hosted deployments need the [optional contact RPC](docs/self-hosted-contact.sql) to register a contact. It requires the existing benchmark_leads table with a unique email_hash and the anon role. Install it when missing. Before replacing the June implementation, back up and compare the function definition and grants. Anonymous retries leave the existing contact unchanged. Revoke anonymous execution if you need to suspend registrations. To undo a new installation, drop only the added function with signature `public.upsert_benchmark_lead(text, text, text)`. Benchmark uploads do not depend on contact storage.
 
-The [offline scoring contract](docs/score-v1.md) is experimental and produces no official ranks.
+## Offline document pilot (source checkout)
+
+This diagnostic uses two small, fixed record questions. It produces JSON with one excluded warmup and five attempts per question. It never uploads, opens a browser, runs update checks, or writes historical results. Standard `bench` may share automatically. For a standard run, `bench --no-share` prevents publication. It does not disable telemetry or update checks.
+
+Build with `npm run build`. With a local Docker daemon and both images already installed (`ghcr.io/ggml-org/llama.cpp:server` and `node:20-bookworm-slim`), run `scripts/document-pilot.sh /absolute/path/to/model.gguf > report.json`. Use a trusted, single-file ChatML model. The script runs a CPU server with no external network, logs local image and model digests to stderr, then stops its own container. Docker must be able to mount the file. The report describes the container, not the physical host.
+
+For a dedicated local llama.cpp server on IPv4 loopback port 8080, `node dist/index.mjs document-pilot` takes no options. Configure a simple model alias without spaces or paths. Use the script for isolation. A server alias alone cannot establish model identity. The pilot uses a fixed ChatML prefix and exact answers, so template differences can change the outcome. A complete report means the attempt evidence was collected, even if every answer was wrong. An incomplete report exits nonzero. Keep the report private. It contains model output.
+
+The [offline scoring contract](docs/score-v1.md) requires all three task families. This pilot produces no points and cannot enter that campaign.
 
 ## Install
 

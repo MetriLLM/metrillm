@@ -33,10 +33,20 @@ function loadLocalEnvFile(): void {
   }
 }
 
-loadLocalEnvFile();
-
-if (process.env.NO_COLOR !== undefined) {
-  process.env.FORCE_COLOR = "0";
+// Select the offline path before any historical startup effects.
+const commandIndex = process.argv[2] === "--" ? 3 : 2;
+if (process.argv[commandIndex] === "document-pilot") {
+  const { runDocumentPilot } = await import("./commands/document-pilot.js");
+  try {
+    const report = await runDocumentPilot(process.argv.slice(commandIndex + 1));
+    process.stdout.write(JSON.stringify(report) + "\n");
+    if (!report.complete) process.exitCode = 1;
+  } catch (error) {
+    process.stderr.write(String(error) + "\n");
+    process.exitCode = 1;
+  }
+} else {
+  loadLocalEnvFile();
+  if (process.env.NO_COLOR !== undefined) process.env.FORCE_COLOR = "0";
+  await import("./cli-main.js");
 }
-
-await import("./cli-main.js");
