@@ -112,6 +112,21 @@ describe("runPerformanceBench", () => {
     expect(result.thinkingDetected).toBe(false);
   });
 
+  it("does not score a synthetic 30-second latency for reasoning-only streams", async () => {
+    runtime.setRuntime({
+      ...runtime.getRuntime(),
+      name: "vllm",
+      listRunningModels: async () => [],
+      generateStream: async () => ({
+        response: "", thinking: "reasoning", totalDuration: 1000, loadDuration: 0,
+        promptEvalCount: 1, promptEvalDuration: 0, evalCount: 2, evalDuration: 1000,
+      }),
+      generate: vi.fn(), listModels: vi.fn(), getVersion: vi.fn(),
+      abort: vi.fn(), unloadModel: vi.fn(), setKeepAlive: vi.fn(),
+    });
+    await expect(runPerformanceBench("model", {think: true})).rejects.toThrow("TTFT unavailable");
+  });
+
   it("fails when successful prompts are below minimum threshold", async () => {
     generatePlan = ["ok", "fail", "fail", "fail", "ok", "fail"];
 

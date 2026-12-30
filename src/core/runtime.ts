@@ -1,5 +1,6 @@
 import {
   isRuntimeBackend,
+  isLocalOnlyBackend,
   normalizeRuntimeBackend,
   type OllamaModel,
   type OllamaRunningModel,
@@ -43,6 +44,8 @@ const RUNTIME_LABELS: Record<RuntimeBackend, string> = {
   ollama: "Ollama",
   "lm-studio": "LM Studio",
   "llama-cpp": "llama.cpp",
+  "mlx-lm": "MLX-LM",
+  vllm: "vLLM",
 };
 
 class OllamaRuntime implements LLMRuntime {
@@ -174,6 +177,22 @@ class LlamaCppRuntime implements LLMRuntime {
 let activeRuntime: LLMRuntime = new OllamaRuntime();
 
 function createRuntime(backend: RuntimeBackend): LLMRuntime {
+  if (isLocalOnlyBackend(backend)) {
+    return {
+      name: backend,
+      modelFormat: "unknown",
+      generate: (model, prompt, opts) => llamaCppClient.generate(model, prompt, opts, backend),
+      generateStream: (model, prompt, callbacks, opts) =>
+        llamaCppClient.generateStream(model, prompt, callbacks, opts, backend),
+      listModels: () => llamaCppClient.fetchSingleServerModels(backend),
+      // A catalog entry does not imply the model is resident. The server owns its lifecycle.
+      listRunningModels: async () => [],
+      getVersion: async () => "unknown",
+      unloadModel: async () => {},
+      setKeepAlive: () => {},
+      abort: llamaCppClient.abortOngoingRequests,
+    };
+  }
   if (backend === "lm-studio") return new LMStudioRuntime();
   if (backend === "llama-cpp") return new LlamaCppRuntime();
   return new OllamaRuntime();
@@ -208,6 +227,8 @@ export function getRuntimeModelInstallHint(runtimeName: string = activeRuntime.n
   if (runtimeName === "llama-cpp") {
     return "Start llama-server with a GGUF model: llama-server -m <model>.gguf";
   }
+  if (runtimeName === "mlx-lm") return "Start mlx_lm.server --model <local-model> --host 127.0.0.1";
+  if (runtimeName === "vllm") return "Start vllm serve <local-model> --host 127.0.0.1";
   return "Add at least one model in your selected runtime.";
 }
 
@@ -230,6 +251,7 @@ export function getRuntimeSetupHints(runtimeName: string = activeRuntime.name): 
       "Set LLAMA_CPP_BASE_URL to an HTTP loopback origin if you changed the default http://127.0.0.1:8080.",
     ];
   }
+  if (isLocalOnlyBackend(runtimeName)) return [getRuntimeModelInstallHint(runtimeName)];
   return ["Verify the runtime is reachable and configured correctly."];
 }
 

@@ -1,3 +1,4 @@
+import { isLocalOnlyBackend } from "../types.js";
 import { createHash } from "node:crypto";
 import chalk from "chalk";
 import {
@@ -57,12 +58,13 @@ export interface BenchOptions {
   keepAlive?: string | number; // forwarded to runtime keep_alive (if supported)
   unloadAfterBench?: boolean;  // unload model after each model benchmark lifecycle
   thinking?: boolean;  // undefined = interactive prompt, true/false = CLI override
-  backend?: string; // runtime backend (ollama | lm-studio)
+  backend?: string;
 }
 
 export interface BenchOutcome {
   results: BenchResult[];
   failedModels: string[];
+  error?: string;
 }
 
 export async function benchCommand(options: BenchOptions): Promise<BenchOutcome> {
@@ -77,7 +79,17 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
   const shouldSetExitCode = options.setExitCode !== false;
   const silent = options.json === true;
   const isLlamaCpp = runtimeName === "llama-cpp";
-  const canShareResults = !options.perfOnly;
+  const localOnly = isLocalOnlyBackend(runtimeName);
+  const allowTelemetry = !isLlamaCpp && !localOnly;
+  function rejectModel(error: string): BenchOutcome {
+    if (!silent) errorMsg(error);
+    if (shouldSetExitCode) process.exitCode = 1;
+    return { results: [], failedModels: options.model ? [options.model] : [], error };
+  }
+  if (localOnly && (options.share || !options.model)) {
+    return rejectModel(`${runtimeDisplayName} benchmarks are local only. Specify --model and omit --share.`);
+  }
+  const canShareResults = !localOnly && !options.perfOnly;
   const shouldUnloadAfterModel =
     options.unloadAfterBench ?? (!options.model || options.ciNoMenu === true);
 
@@ -130,8 +142,12 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
     modelNames = [options.model];
     try {
       allModels = await listModels();
-    } catch {
-      // Non-fatal: model info is optional
+    } catch (err) {
+      if (localOnly) {
+        const cause = err instanceof Error ? err.message : "unknown error";
+        return rejectModel(`Cannot read ${runtimeDisplayName} model catalog: ${cause}`);
+      }
+      // Optional on older backends.
     }
   } else {
     if (!silent) stepHeader("Discovering Models");
@@ -161,11 +177,9 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
   }
 
   // Single-model servers may silently ignore a stale name. Use the advertised ID (including --alias).
-  if (isLlamaCpp && options.model && !allModels.some(entry => entry.name === options.model)) {
-    const message = "Model not advertised by llama.cpp. Check the server alias with metrillm list --backend llama-cpp.";
-    if (!silent) errorMsg(message);
-    if (shouldSetExitCode) process.exitCode = 1;
-    return { results: [], failedModels: [options.model] };
+  if ((isLlamaCpp || localOnly) && options.model && !allModels.some(entry => entry.name === options.model)) {
+    const message = `Model not advertised by ${runtimeDisplayName}. Check the server alias with metrillm list --backend ${runtimeName}.`;
+    return rejectModel(message);
   }
 
   if (isLlamaCpp && canShareResults && !silent && options.share && modelNames.some(hasModelPath)) {
@@ -175,7 +189,7 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
   }
 
   // Show one-time telemetry notice
-  if (!silent && !isLlamaCpp) await showTelemetryNotice();
+  if (!silent && allowTelemetry) await showTelemetryNotice();
 
   setRuntimeKeepAlive(options.keepAlive);
 
@@ -201,6 +215,7 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
     // Run benchmarks for each model
     const results: BenchResult[] = [];
     const failedModels: string[] = [];
+    let localError: string | undefined;
 
     for (const modelName of modelNames) {
       if (!silent) {
@@ -215,7 +230,7 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
       }
 
       const benchStartTime = Date.now();
-      if (!isLlamaCpp) await trackBenchStarted({
+      if (allowTelemetry) await trackBenchStarted({
         model: modelName,
         os: hardware.os,
         arch: hardware.arch,
@@ -333,7 +348,7 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
         };
         results.push(benchResult);
 
-        if (!isLlamaCpp) await trackBenchCompleted({
+        if (allowTelemetry) await trackBenchCompleted({
           model: modelName,
           verdict: fitness.verdict,
           globalScore: fitness.globalScore,
@@ -370,6 +385,7 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
         }
       } catch (err) {
         failedModels.push(modelName);
+        if (localOnly && err instanceof Error) localError = err.message;
         if (!silent) {
           errorMsg(`Failed to benchmark ${modelName}`);
           if (err instanceof Error) errorMsg(err.message);
@@ -467,7 +483,7 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
 
     // Fire-and-forget telemetry flush — do NOT await shutdown() as PostHog
     // keeps the event loop alive indefinitely.  Give it 2 s then move on.
-    if (!isLlamaCpp) {
+    if (allowTelemetry) {
       flushTelemetry().catch(() => {});
       await new Promise<void>((resolve) => {
         const t = setTimeout(resolve, 2_000);
@@ -475,7 +491,7 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
       });
     }
 
-    return { results, failedModels };
+    return { results, failedModels, ...(localError ? { error: localError } : {}) };
   } finally {
     // Avoid leaking keep_alive preferences across separate CLI invocations/tests.
     setRuntimeKeepAlive(undefined);

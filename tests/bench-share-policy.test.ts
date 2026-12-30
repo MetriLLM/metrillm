@@ -253,6 +253,26 @@ describe("bench share policy", () => {
     promptShareMock.mockResolvedValue("share");
   });
 
+  it.each(["mlx-lm", "vllm"])("persists %s under its own name with no upload or telemetry", async backend => {
+    const telemetry = await import("../src/core/telemetry.js");
+    getRuntimeNameMock.mockReturnValue(backend);
+    await benchCommand({ model: "test-model", setExitCode: false });
+    expect(saveResultMock.mock.calls[0][0].metadata.runtimeBackend).toBe(backend);
+    expect(promptShareMock).not.toHaveBeenCalled();
+    expect(telemetry.trackBenchStarted).not.toHaveBeenCalled();
+    expect(telemetry.trackBenchCompleted).not.toHaveBeenCalled();
+    await benchCommand({ model: "test-model", share: true, setExitCode: false });
+    expect(uploadBenchResultMock).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes an inaccessible local catalog from a stale model", async () => {
+    getRuntimeNameMock.mockReturnValue("vllm");
+    listModelsMock.mockRejectedValueOnce(new Error("request failed (401)"));
+    const outcome = await benchCommand({ model: "test-model", json: true, setExitCode: false });
+    expect(outcome.error).toContain("401");
+    expect(runPerformanceBenchMock).not.toHaveBeenCalled();
+  });
+
   it("keeps llama.cpp runs local unless --share is passed", async () => {
     getRuntimeNameMock.mockReturnValue("llama-cpp");
     await benchCommand({ model: "test-model", setExitCode: false });

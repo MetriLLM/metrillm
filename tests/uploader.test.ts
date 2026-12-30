@@ -316,6 +316,14 @@ describe("uploadBenchResult", () => {
     expect(createClientMock).not.toHaveBeenCalled();
   });
 
+  it.each(["mlx-lm", "vllm"])("rejects manual uploads from %s before opening a client", async backend => {
+    const { uploadBenchResult } = await import("../src/core/uploader.js");
+    const result = sampleResult();
+    result.metadata.runtimeBackend = backend;
+    await expect(uploadBenchResult(result, { confirmPublic: true })).rejects.toThrow("local only");
+    expect(createClientMock).not.toHaveBeenCalled();
+  });
+
   it("publishes llama.cpp as unranked and returns the original URL on retry", async () => {
     const { uploadBenchResult } = await import("../src/core/uploader.js");
     const result = sampleResult();

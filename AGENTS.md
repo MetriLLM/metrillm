@@ -4,11 +4,12 @@ Guidelines for AI agents and contributors working on this repository.
 
 ## Project Overview
 
-MetriLLM is an open-source CLI tool that benchmarks local LLM models running on Ollama, LM Studio, or llama.cpp. It measures performance (tok/s, TTFT, memory, CPU load) and quality (reasoning, math, coding, instruction following, structured output, multilingual), then computes a hardware fitness verdict.
+MetriLLM is an open-source CLI tool that benchmarks local LLM models running on Ollama, LM Studio, llama.cpp, MLX-LM or vLLM. It measures performance (tok/s, TTFT, memory, CPU load) and quality (reasoning, math, coding, instruction following, structured output, multilingual), then computes a hardware fitness verdict.
 
 - **License**: Apache 2.0
 - **Language**: TypeScript (ESM, Node 20+)
 - **Runtimes**: Ollama (`src/core/ollama-client.ts`), LM Studio (`src/core/lm-studio-client.ts`), llama.cpp (`src/core/llama-cpp-client.ts`), abstracted via `src/core/runtime.ts`
+- **MLX-LM and vLLM**: use the shared loopback chat transport in `src/core/llama-cpp-client.ts`. Require an advertised model, disable benchmark telemetry and refuse upload, including through MCP. See [local diagnostics](docs/multi-backend.md#local-diagnostics).
 - **llama.cpp results**: saved locally by default. Explicit sharing publishes an unranked result. See [runtime setup and metric limits](docs/multi-backend.md#llamacpp).
 - **Companion repo**: `MetriLLM/metrillm-web` (private) — leaderboard website at `metrillm.dev`
 

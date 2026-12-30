@@ -239,8 +239,7 @@ describe("runtime proxy", () => {
     expect(runtime.normalizeRuntimeBackend(" LLAMA-CPP ")).toBe("llama-cpp");
     expect(runtime.normalizeRuntimeBackend("lm-studio")).toBe("lm-studio");
     expect(runtime.normalizeRuntimeBackend(undefined)).toBe("ollama");
-    expect(() => runtime.normalizeRuntimeBackend("vllm")).toThrow(/Unsupported backend/);
-    expect(Array.from(runtime.SUPPORTED_RUNTIME_BACKENDS)).toEqual(["ollama", "lm-studio", "llama-cpp"]);
+    expect(() => runtime.normalizeRuntimeBackend("missing")).toThrow(/Unsupported backend/);
   });
 
 });

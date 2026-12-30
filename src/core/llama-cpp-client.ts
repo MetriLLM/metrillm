@@ -1,9 +1,17 @@
+import { request } from "node:http";
+import { Readable } from "node:stream";
 import type { OllamaModel, OllamaRunningModel } from "../types.js";
 import type { GenerateResult, StreamCallbacks } from "./ollama-client.js";
 import type { GenerateOptions } from "./runtime.js";
 import { estimateTokenCount, InvalidBenchmarkError } from "../utils.js";
 
-const DEFAULT_LLAMA_CPP_BASE_URL = "http://127.0.0.1:8080";
+// Shared loopback chat transport. Router operations remain exclusive to llama.cpp.
+const servers = {
+  "llama-cpp": { prefix: "LLAMA_CPP", port: 8080, label: "llama.cpp" },
+  "mlx-lm": { prefix: "MLX_LM", port: 8080, label: "MLX-LM" },
+  vllm: { prefix: "VLLM", port: 8000, label: "vLLM" },
+};
+type Server = keyof typeof servers;
 const LLAMA_CPP_INIT_TIMEOUT_MS = 15_000;
 const LLAMA_CPP_METADATA_TIMEOUT_MS = 5_000;
 const DEFAULT_STREAM_STALL_TIMEOUT_MS = 30_000;
@@ -57,6 +65,7 @@ interface LlamaCppUsage {
 interface LlamaCppChatMessage {
   content?: string;
   reasoning_content?: string;
+  reasoning?: string;
 }
 
 interface LlamaCppChatChoice {
@@ -73,10 +82,11 @@ interface LlamaCppChatCompletionPayload {
 
 // ── Connection helpers ─────────────────────────────────────
 
-function getLlamaCppBaseUrl(): URL {
-  const configured = process.env.LLAMA_CPP_BASE_URL?.trim() || DEFAULT_LLAMA_CPP_BASE_URL;
+function getBaseUrl(server: Server): URL {
+  const { prefix, port } = servers[server];
+  const configured = process.env[prefix + "_BASE_URL"]?.trim() || `http://127.0.0.1:${port}`;
   const candidate = configured.includes("://") ? configured : `http://${configured}`;
-  const message = "LLAMA_CPP_BASE_URL must be an HTTP loopback origin (127.0.0.1 or [::1]).";
+  const message = `${prefix}_BASE_URL must be an HTTP loopback origin (127.0.0.1 or [::1]).`;
   let url: URL;
   try {
     url = new URL(candidate);
@@ -93,20 +103,35 @@ function getLlamaCppBaseUrl(): URL {
   return url;
 }
 
-function getLlamaCppHeaders(): Record<string, string> {
+function getHeaders(server: Server): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  const apiKey = process.env.LLAMA_CPP_API_KEY?.trim();
+  const apiKey = process.env[servers[server].prefix + "_API_KEY"]?.trim();
   if (apiKey) {
     headers.Authorization = `Bearer ${apiKey}`;
   }
   return headers;
 }
 
-function fetchLocal(path: string, init: RequestInit, signal: AbortSignal): Promise<Response> {
-  const url = new URL(path, getLlamaCppBaseUrl());
-  return fetch(url.href, { ...init, headers: getLlamaCppHeaders(), redirect: "error", signal });
+function fetchLocal(path: string, init: RequestInit, signal: AbortSignal, server: Server): Promise<Response> {
+  const url = new URL(path, getBaseUrl(server));
+  const headers = getHeaders(server);
+  if (server === "llama-cpp") return fetch(url.href, { ...init, headers, redirect: "error", signal });
+
+  // Global fetch can route loopback requests and credentials through an environment proxy.
+  return new Promise((resolve, reject) => {
+    const req = request(url, { method: init.method, headers, signal, agent: false }, res => {
+      if (res.statusCode !== 200) {
+        res.destroy();
+        reject(new Error(`${servers[server].label} request failed (${res.statusCode})`));
+        return;
+      }
+      resolve(new Response(Readable.toWeb(res) as ReadableStream<Uint8Array>));
+    });
+    req.on("error", reject);
+    req.end(init.body);
+  });
 }
 
 async function withRequest<T>(
@@ -115,7 +140,8 @@ async function withRequest<T>(
   timeoutMs: number | null,
   label: string,
   consume: (response: Response) => Promise<T>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  server: Server = "llama-cpp"
 ): Promise<T> {
   const controller = new AbortController();
   const timeoutError = new Error(`${label} timed out after ${timeoutMs}ms`);
@@ -124,7 +150,7 @@ async function withRequest<T>(
   signal?.addEventListener("abort", abort, { once: true });
   const timeout = timeoutMs === null ? undefined : setTimeout(() => controller.abort(timeoutError), timeoutMs);
   try {
-    const response = await fetchLocal(path, init, controller.signal);
+    const response = await fetchLocal(path, init, controller.signal, server);
     try {
       return await consume(response);
     } finally {
@@ -255,15 +281,22 @@ async function fetchRouterModels(): Promise<LlamaCppRouterModel[] | null> {
   });
 }
 
-async function fetchSingleServerModels(): Promise<OllamaModel[]> {
-  return withRequest("/v1/models", {}, LLAMA_CPP_INIT_TIMEOUT_MS, "llama.cpp list models", async (resp) => {
-    if (!resp.ok) throw new Error(`llama.cpp list models failed (${resp.status})`);
+export async function fetchSingleServerModels(server: Server = "llama-cpp"): Promise<OllamaModel[]> {
+  const label = servers[server].label;
+  return withRequest("/v1/models", {}, LLAMA_CPP_INIT_TIMEOUT_MS, `${label} list models`, async (resp) => {
+    if (!resp.ok) throw new Error(`${label} list models failed (${resp.status})`);
     const data = (await resp.json()) as LlamaCppV1ModelListResponse | null;
-    if (!Array.isArray(data?.data)) throw new Error("llama.cpp returned an invalid model list");
-    return data.data.flatMap((model) =>
-      typeof model?.id === "string" && model.id.trim() ? [buildModelEntry(model.id, model.meta)] : []
-    );
-  });
+    if (!Array.isArray(data?.data)) throw new Error(`${label} returned an invalid model list`);
+    // vLLM replies with its first served name even when a secondary alias is requested.
+    // Restrict diagnostics to the primary model until aliases can be verified.
+    const models = server === "vllm" ? data.data.slice(0, 1) : data.data;
+    return models.flatMap((model): OllamaModel[] => {
+      if (typeof model?.id !== "string" || !model.id.trim()) return [];
+      if (server === "llama-cpp") return [buildModelEntry(model.id, model.meta)];
+      if (/[\x00-\x1f\x7f]/.test(model.id)) return [];
+      return [{ name: model.id, size: 0, modelFormat: "unknown", runtimeStatus: "advertised" }];
+    });
+  }, undefined, server);
 }
 
 export async function listModels(): Promise<OllamaModel[]> {
@@ -284,7 +317,7 @@ export async function listRunningModels(): Promise<OllamaRunningModel[]> {
     .map((model) => ({ name: model.name, size: 0, vramUsed: 0 }));
 }
 
-function chatRequest(model: string, prompt: string, options: GenerateOptions | undefined, stream: boolean): RequestInit {
+function chatRequest(model: string, prompt: string, options: GenerateOptions | undefined, stream: boolean, server: Server): RequestInit {
   return {
     method: "POST",
     body: JSON.stringify({
@@ -295,14 +328,16 @@ function chatRequest(model: string, prompt: string, options: GenerateOptions | u
       stream,
       ...(options?.top_p !== undefined ? { top_p: options.top_p } : {}),
       ...(options?.seed !== undefined ? { seed: options.seed } : {}),
-      ...(options?.think === false ? { reasoning_effort: "none" } : {}),
+      ...(server !== "llama-cpp" && options?.think !== undefined
+        ? { chat_template_kwargs: { enable_thinking: options.think } }
+        : options?.think === false ? { reasoning_effort: "none" } : {}),
       ...(stream ? { stream_options: { include_usage: true } } : {}),
     }),
   };
 }
 
-function checkChatResponse(resp: Response): void {
-  if (!resp.ok) throw new Error(`llama.cpp request failed (${resp.status})`);
+function checkChatResponse(resp: Response, server: Server): void {
+  if (!resp.ok) throw new Error(`${servers[server].label} request failed (${resp.status})`);
 }
 
 // ── Result mapping ─────────────────────────────────────────
@@ -378,14 +413,16 @@ function assertNonThinkingModeRespected(
   model: string,
   think: boolean | undefined,
   response: string,
-  reasoning: string
+  reasoning: string,
+  server: Server
 ): void {
   if (think !== false) return;
   if (reasoning.trim().length > 0 || /<think(?:ing)?[\s>]/i.test(response) || hasThinkingLeakText(response)) {
     throw new InvalidBenchmarkError(
       [
-        `llama.cpp model "${model}" still emitted thinking content while non-thinking mode is requested.`,
-        "Restart llama-server with --reasoning off for this model, or benchmark it with --thinking.",
+        `${servers[server].label} model "${model}" still emitted thinking content while non-thinking mode is requested.`,
+        server === "llama-cpp" ? "Restart llama-server with --reasoning off for this model, or benchmark it with --thinking."
+          : "Configure the chat template or benchmark with --thinking.",
       ].join(" ")
     );
   }
@@ -393,33 +430,39 @@ function assertNonThinkingModeRespected(
 
 // ── Generation ─────────────────────────────────────────────
 
-function checkReturnedModel(requested: string, returned: unknown): void {
+function readReasoning(message?: LlamaCppChatMessage): string {
+  const text = message?.reasoning_content ?? message?.reasoning;
+  return typeof text === "string" ? text : "";
+}
+
+function checkReturnedModel(requested: string, returned: unknown, server: Server): void {
   if (returned !== undefined && returned !== requested) {
-    throw new InvalidBenchmarkError("llama.cpp returned a different model. Check the server alias with metrillm list --backend llama-cpp.");
+    throw new InvalidBenchmarkError(`${servers[server].label} returned a different model. Check the server alias with metrillm list --backend ${server}.`);
   }
 }
 
 export async function generate(
   model: string,
   prompt: string,
-  options?: GenerateOptions
+  options?: GenerateOptions,
+  server: Server = "llama-cpp"
 ): Promise<GenerateResult> {
   const start = Date.now();
   const controller = new AbortController();
   activeAbortControllers.add(controller);
   try {
     return await withRequest(
-      "/v1/chat/completions", chatRequest(model, prompt, options, false),
+      "/v1/chat/completions", chatRequest(model, prompt, options, false, server),
       // Each benchmark owns its deadline and cancels via abortOngoingRequests.
-      null, "llama.cpp generation", async (resp) => {
-        checkChatResponse(resp);
+      null, `${servers[server].label} generation`, async (resp) => {
+        checkChatResponse(resp, server);
         const data = (await resp.json()) as LlamaCppChatCompletionPayload | null;
-        checkReturnedModel(model, data?.model);
+        checkReturnedModel(model, data?.model, server);
         const message = Array.isArray(data?.choices) ? data.choices[0]?.message : undefined;
-        if (!message) throw new Error("llama.cpp returned an invalid chat completion");
+        if (!message) throw new Error(`${servers[server].label} returned an invalid chat completion`);
         const response = typeof message.content === "string" ? message.content : "";
-        const thinking = typeof message.reasoning_content === "string" ? message.reasoning_content : "";
-        assertNonThinkingModeRespected(model, options?.think, response, thinking);
+        const thinking = readReasoning(message);
+        assertNonThinkingModeRespected(model, options?.think, response, thinking, server);
         return buildGenerateResult({
           response,
           thinking,
@@ -430,7 +473,7 @@ export async function generate(
           start,
         });
       },
-      controller.signal
+      controller.signal, server
     );
   } finally {
     activeAbortControllers.delete(controller);
@@ -441,7 +484,8 @@ export async function generateStream(
   model: string,
   prompt: string,
   callbacks?: StreamCallbacks,
-  options?: GenerateOptions
+  options?: GenerateOptions,
+  server: Server = "llama-cpp"
 ): Promise<GenerateResult> {
   const start = Date.now();
   const controller = new AbortController();
@@ -453,21 +497,21 @@ export async function generateStream(
     if (stallTimeoutMs === undefined) return;
     if (stallTimer) clearTimeout(stallTimer);
     stallTimer = setTimeout(() => {
-      controller.abort(new Error(`llama.cpp stream timed out after ${stallTimeoutMs}ms`));
+      controller.abort(new Error(`${servers[server].label} stream timed out after ${stallTimeoutMs}ms`));
     }, stallTimeoutMs);
   };
 
   try {
     resetStallTimer();
     const resp = await fetchLocal(
-      "/v1/chat/completions", chatRequest(model, prompt, options, true), controller.signal
+      "/v1/chat/completions", chatRequest(model, prompt, options, true, server), controller.signal, server
     );
     if (!resp.ok) {
       await resp.body?.cancel();
-      checkChatResponse(resp);
+      checkChatResponse(resp, server);
     }
     if (!resp.body) {
-      throw new Error("llama.cpp stream response body is empty");
+      throw new Error(`${servers[server].label} stream response body is empty`);
     }
 
     const reader = resp.body.getReader();
@@ -493,13 +537,13 @@ export async function generateStream(
       }
       const chunk = JSON.parse(dataStr) as LlamaCppChatCompletionPayload | null;
       if (!chunk || typeof chunk !== "object" || "error" in chunk || !Array.isArray(chunk.choices)) {
-        throw new Error("llama.cpp returned an invalid stream event");
+        throw new Error(`${servers[server].label} returned an invalid stream event`);
       }
-      checkReturnedModel(model, chunk.model);
+      checkReturnedModel(model, chunk.model, server);
       const choice = chunk.choices[0];
       const delta = choice?.delta;
       const content = typeof delta?.content === "string" ? delta.content : "";
-      const reasoning = typeof delta?.reasoning_content === "string" ? delta.reasoning_content : "";
+      const reasoning = readReasoning(delta);
       if (content || reasoning) {
         const now = Date.now();
         if (firstTokenTime === null) firstTokenTime = now;
@@ -537,7 +581,7 @@ export async function generateStream(
       processLine(buffered);
     }
 
-    if (!completed) throw new Error("llama.cpp stream ended before [DONE]");
+    if (!completed) throw new Error(`${servers[server].label} stream ended before [DONE]`);
     void reader.cancel().catch(() => undefined);
 
     const result = buildGenerateResult({
@@ -549,7 +593,7 @@ export async function generateStream(
       lastTokenTime,
       start,
     });
-    assertNonThinkingModeRespected(model, options?.think, fullResponse, fullThinking);
+    assertNonThinkingModeRespected(model, options?.think, fullResponse, fullThinking, server);
 
     callbacks?.onDone?.(result);
     return result;

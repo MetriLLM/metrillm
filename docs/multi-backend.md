@@ -2,7 +2,7 @@
 
 MetriLLM supports multiple LLM inference backends through the `LLMRuntime` interface. Two dimensions affect benchmark scores:
 
-- **Runtime backend** — the inference engine (Ollama, LM Studio, llama.cpp)
+- **Runtime backend** — the inference engine (Ollama, LM Studio, llama.cpp, MLX-LM, vLLM)
 - **Model format** — the weight format reported by the runtime (for example: GGUF, MLX, Safetensors, ONNX, GGML)
 
 These are independent: a single backend (e.g. LM Studio) can serve both GGUF and MLX models.
@@ -14,15 +14,17 @@ These are independent: a single backend (e.g. LM Studio) can serve both GGUF and
 | Ollama     | GGUF               | REST `/api`     | 11434        | `ollama serve`  |
 | LM Studio  | Runtime-dependent  | Native REST     | 1234         | `/api/v1/models`|
 | llama.cpp  | GGUF               | Chat completions | 8080        | `/models`, `/v1/models` |
+| MLX-LM | Unknown | Chat completions | 8080 | `/v1/models` |
+| vLLM | Unknown | Chat completions | 8000 | `/v1/models` |
 
 ### Diagnostic coverage and expansion
 
-Only the three runtimes above are accepted by `bench`. The separate [offline document pilot](../README.md#offline-document-pilot-source-checkout) uses llama.cpp's native `/completion` on loopback. A successful response from an OpenAI-compatible endpoint does not identify the model, engine build or accelerator. No adapter currently qualifies a system for a Score v1 ranking.
+The separate [offline document pilot](../README.md#offline-document-pilot-source-checkout) uses llama.cpp's native `/completion` on loopback. A successful response from an OpenAI-compatible endpoint does not identify the model, engine build or accelerator. No adapter currently qualifies a system for a Score v1 ranking.
 
 1. **Ollama** — verify the [generate response](https://docs.ollama.com/api/generate) on each supported build. Require a local model digest, stop reason, input count and an explicit cached count. Test the same input twice. A missing cached count remains unknown.
 2. **LM Studio** — retain [native chat](https://lmstudio.ai/docs/developer/rest/chat). Verify the loaded model, engine and effective context. Match the stop reason and cache evidence to the exact request. Keep version-dependent or absent statistics out of comparisons.
-3. **MLX-LM** — next candidate for Apple silicon. Exercise [the native stack](https://github.com/ml-explore/mlx-lm) on a pinned model revision with a known tokenizer. Measure unified memory separately. A GGUF and an MLX conversion remain distinct identities.
-4. **vLLM** — next candidate for a Linux GPU host. Exercise [the serving API](https://docs.vllm.ai/en/latest/serving/openai_compatible_server/) with fixed concurrency, tensor parallelism and prefix-cache settings. Keep throughput under concurrent load separate from a single-user run.
+3. **MLX-LM** — local diagnostics on Apple silicon. Exercise [the native stack](https://github.com/ml-explore/mlx-lm) on a pinned model revision with a known tokenizer. Measure unified memory separately. A GGUF and an MLX conversion remain distinct identities.
+4. **vLLM** — local diagnostics on a Linux GPU host. Exercise [the serving API](https://docs.vllm.ai/en/latest/serving/openai_compatible_server/) with fixed concurrency, tensor parallelism and prefix-cache settings. Keep throughput under concurrent load separate from a single-user run.
 
 For each candidate, record a natural stop, output cap, deadline, cold and warm cache and unavailable metadata. Confirm local-only behavior, abort, release of resources, JSON and MCP compatibility, and repeat on native hardware. Admit descriptive diagnostics first. Ranking requires a separate controlled campaign.
 
@@ -34,7 +36,33 @@ LM Studio notes:
 Shared stream stall timeout:
 - MetriLLM uses one cross-backend stream watchdog flag: `--stream-stall-timeout-ms`.
 - The matching environment variable is `METRILLM_STREAM_STALL_TIMEOUT_MS`.
-- Default is `30000` ms for all three runtimes; `0` disables the watchdog.
+- Default is `30000` ms for all runtimes; `0` disables the watchdog.
+
+## Local diagnostics
+
+Start **one** server with a model already on disk. MLX-LM and llama.cpp both default to port 8080. Verify the process behind the port before using the CLI, especially if you set a bearer token. A compatible endpoint cannot prove which engine is running.
+
+```bash
+# MLX-LM 0.32.2 scans the Hugging Face cache even when serving a local directory.
+export HF_HUB_CACHE="${HF_HUB_CACHE:-${HF_HOME:-$HOME/.cache/huggingface}/hub}"
+mkdir -p "$HF_HUB_CACHE"
+HF_HUB_OFFLINE=1 mlx_lm.server --host 127.0.0.1 --model /path/to/local-model
+# Linux GPU
+HF_HUB_OFFLINE=1 vllm serve /path/to/local-model --host 127.0.0.1
+```
+
+In another terminal, use the matching backend and copy one exact ID from the list.
+
+```bash
+metrillm list --backend mlx-lm
+metrillm bench --backend mlx-lm --model '<listed-id>' --perf-only
+metrillm list --backend vllm
+metrillm bench --backend vllm --model '<listed-id>' --perf-only
+```
+
+Remove `--perf-only` for the historical quality exercises. Use `--thinking` (MCP `thinking: true`) for reasoning models that ignore the template setting. Set `MLX_LM_BASE_URL` or `VLLM_BASE_URL` to an HTTP origin on 127.0.0.1 or [::1], without a path. Each connector reads only its own optional bearer token (`MLX_LM_API_KEY` or `VLLM_API_KEY`).
+
+The MLX-LM catalog can include cached models. For vLLM, the CLI exposes only the first served ID. A [secondary alias](https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py) can return the first name in a response, preventing exact identity checks. The CLI requires a single advertised ID and leaves model loading, eviction and cache policy to the server. It records the selected backend, leaves format and version unknown and marks load time and resident memory unavailable. Throughput based on streamed text timing is an estimate. If no performance prompt produces visible text, the run stops without a score because time to first visible token is unavailable. These diagnostics cannot be uploaded through the CLI or MCP and do not enter Score v1. Both adapters have loopback protocol tests. On Apple silicon, MLX-LM 0.32.2 served a tiny randomly initialized Llama model through discovery, warmup and five performance prompts. This checks transport only. Native vLLM validation is pending.
 
 ## llama.cpp
 
@@ -90,7 +118,7 @@ MetriLLM stores the exact runtime-reported format when available. If the backend
 
 ```typescript
 export interface LLMRuntime {
-  name: string;              // "ollama" | "lm-studio" | "llama-cpp"
+  name: string;              // See SUPPORTED_RUNTIME_BACKENDS
   modelFormat?: string;      // runtime default format hint (not the exact per-model saved format)
   generate(...): Promise<GenerateResult>;
   generateStream(...): Promise<GenerateResult>;

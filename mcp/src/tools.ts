@@ -28,7 +28,7 @@ const runtimeSchema = z
   .enum(SUPPORTED_RUNTIME_INPUTS)
   .optional()
   .default("ollama")
-  .describe("Inference runtime to use (ollama | lm-studio | llama-cpp, also llamacpp).");
+  .describe("Inference runtime to use (ollama | lm-studio | llama-cpp | mlx-lm | vllm, also llamacpp).");
 
 export const listModelsSchema = z.object({
   runtime: runtimeSchema,
@@ -37,6 +37,7 @@ export const listModelsSchema = z.object({
 export const runBenchmarkSchema = z.object({
   model: z.string().describe("Model name to benchmark (e.g. 'llama3.2:3b', 'qwen2.5:7b')"),
   runtime: runtimeSchema,
+  thinking: z.boolean().optional().describe("Allow model reasoning during the benchmark."),
   perfOnly: z
     .boolean()
     .optional()
@@ -151,15 +152,16 @@ export async function handleRunBenchmark(
     model: args.model,
     backend: runtime,
     perfOnly: args.perfOnly,
+    thinking: args.thinking,
     json: true, // suppress all UI output
     share: false, // never auto-share from MCP
     setExitCode: false,
   });
 
-  if (outcome.failedModels.length > 0) {
+  if (outcome.error || outcome.failedModels.length > 0) {
     return JSON.stringify({
       success: false,
-      error: `Benchmark failed for: ${outcome.failedModels.join(", ")}`,
+      error: outcome.error ?? `Benchmark failed for: ${outcome.failedModels.join(", ")}`,
       failedModels: outcome.failedModels,
     });
   }

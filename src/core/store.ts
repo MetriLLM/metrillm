@@ -65,7 +65,8 @@ function resultFilename(result: BenchResult): string {
     .replace(/[:.]/g, "-")
     .replace("T", "_")
     .replace(/[^0-9_-]/g, "");
-  const model = result.model.replace(/[^a-zA-Z0-9._-]/g, "_");
+  // MLX catalogs can advertise absolute paths. Keep the full ID in JSON only.
+  const model = result.model.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
   const hashSuffix = result.metadata.rawLogHash
     ? result.metadata.rawLogHash.slice(0, 8)
     : `${Date.now()}`;

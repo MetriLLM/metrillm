@@ -1,3 +1,4 @@
+import { isLocalOnlyBackend } from "../types.js";
 import { abortOngoingRequests, generateStream, listRunningModels, getRuntimeName } from "../core/runtime.js";
 import { getMemoryUsage, detectThermalPressure, detectBatteryPowered, getSwapUsedGB, getCpuLoad } from "../core/hardware.js";
 import { estimateLoadedModelMemoryBytes } from "../core/lm-studio-client.js";
@@ -92,7 +93,8 @@ export async function runPerformanceBench(
       abortOngoingRequests
     );
     const runtimeName = getRuntimeName();
-    const loadTimeAvailable = runtimeName !== "llama-cpp"
+    const serverManaged = runtimeName === "llama-cpp" || isLocalOnlyBackend(runtimeName);
+    const loadTimeAvailable = !serverManaged
       && !(runtimeName === "lm-studio" && warmup.loadDuration === 0);
     const loadTime = warmup.loadDuration / 1e6; // ns -> ms
 
@@ -226,7 +228,7 @@ export async function runPerformanceBench(
     // Only treat runtime-reported running size as a true loaded-memory footprint
     // when the backend exposes a comparable in-memory value. LM Studio's size can
     // reflect local file/directory metadata rather than resident RAM usage.
-    const runtimeReportsComparableLoadedSize = runtimeName !== "lm-studio" && runtimeName !== "llama-cpp";
+    const runtimeReportsComparableLoadedSize = runtimeName !== "lm-studio" && !serverManaged;
     const estimatedLoadedModelSizeBytes =
       runtimeName === "lm-studio" && modelWasAlreadyLoaded
         ? await optionalProbe(() => estimateLoadedModelMemoryBytes(model), null)
@@ -236,9 +238,9 @@ export async function runPerformanceBench(
         ? thisModel.size
         : 0;
     const memoryFootprintAvailable =
-      runtimeName !== "llama-cpp"
+      !serverManaged
       && (loadedModelSizeBytes > 0 || (estimatedLoadedModelSizeBytes ?? 0) > 0 || !modelWasAlreadyLoaded);
-    if (runtimeName === "llama-cpp") {
+    if (serverManaged) {
       memoryUsedGB = 0;
       memoryPercent = 0;
     } else if (loadedModelSizeBytes > 0) {
@@ -255,7 +257,10 @@ export async function runPerformanceBench(
 
     spinner.succeed("Performance benchmark complete");
 
-    // Use a sentinel value for TTFT if no tokens were received
+    if (isLocalOnlyBackend(runtimeName) && !ttftValues.length) {
+      throw new InvalidBenchmarkError("TTFT unavailable: no visible text in any performance prompt.");
+    }
+    // Preserve the historical fallback for the older runtimes.
     const firstChunkMs = firstChunkValues.length > 0 ? avg(firstChunkValues) : undefined;
     const ttft = ttftValues.length > 0 ? avg(ttftValues) : -1;
 

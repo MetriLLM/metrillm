@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { parseRuntimeBackend, type BenchResult } from "../types.js";
+import { isLocalOnlyBackend, parseRuntimeBackend, type BenchResult } from "../types.js";
 
 const SUPABASE_URL_DEFAULT = "https://phvvzbgasxobjzjnkewf.supabase.co";
 // Public anon key for the official read/insert-only leaderboard project (RLS enforced).
@@ -114,7 +114,9 @@ export async function uploadBenchResult(
   result: BenchResult,
   options: UploadBenchOptions = {}
 ): Promise<UploadResult> {
-  const isLlamaCpp = parseRuntimeBackend(result.metadata.runtimeBackend) === "llama-cpp";
+  const backend = parseRuntimeBackend(result.metadata.runtimeBackend);
+  if (isLocalOnlyBackend(backend)) throw new Error("These results are local only.");
+  const isLlamaCpp = backend === "llama-cpp";
   if (isLlamaCpp && options.confirmPublic !== true) {
     throw new Error("Public sharing of llama.cpp results requires confirmPublic: true.");
   }

@@ -70,7 +70,7 @@ The [offline scoring contract](docs/score-v1.md) requires all three task familie
 ## Install
 
 > Requires [Node 20+](https://nodejs.org/) and a local runtime:
-> [Ollama](https://ollama.com/), [LM Studio](https://lmstudio.ai/), or [llama.cpp](docs/multi-backend.md#llamacpp).
+> [Ollama](https://ollama.com/), [LM Studio](https://lmstudio.ai/), [llama.cpp](docs/multi-backend.md#llamacpp), or [MLX-LM and vLLM](docs/multi-backend.md#local-diagnostics) for local diagnostics.
 
 ```bash
 # Install globally
@@ -147,6 +147,10 @@ Alternatively, use `npx metrillm@latest` which bypasses the issue entirely.
 | Ollama | `--backend ollama` | `http://127.0.0.1:11434` | `OLLAMA_HOST` (optional) |
 | LM Studio | `--backend lm-studio` | `http://127.0.0.1:1234` | `LM_STUDIO_BASE_URL` (optional), `LM_STUDIO_API_KEY` (optional) |
 | llama.cpp | `--backend llama-cpp` | `http://127.0.0.1:8080` | `LLAMA_CPP_BASE_URL` (optional), `LLAMA_CPP_API_KEY` (optional) |
+| MLX-LM | `--backend mlx-lm` | `http://127.0.0.1:8080` | `MLX_LM_BASE_URL`, `MLX_LM_API_KEY` (optional) |
+| vLLM | `--backend vllm` | `http://127.0.0.1:8000` | `VLLM_BASE_URL`, `VLLM_API_KEY` (optional) |
+
+MLX-LM and vLLM require an explicit `--model`. Their [diagnostic results](docs/multi-backend.md#local-diagnostics) stay on your machine, even if you have enabled automatic sharing.
 
 See [llama.cpp setup and available metrics](docs/multi-backend.md#llamacpp). Results stay local by default. To publish a full benchmark, run `metrillm bench --backend llama-cpp --share`. The public result has its own URL and is unranked. With `--json`, the CLI only saves and prints the result.
 

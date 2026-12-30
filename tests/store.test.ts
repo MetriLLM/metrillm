@@ -150,9 +150,10 @@ describe("store", () => {
     }
   });
 
-  it("saves and loads benchmark results", async () => {
+  it("preserves long MLX catalog paths in results without exceeding filename limits", async () => {
     const store = await import("../src/core/store.js");
-    const first = sampleResult("qwen2.5:7b");
+    const first = sampleResult("/models/" + "cache/".repeat(45) + "model");
+    first.metadata.runtimeBackend = "mlx-lm";
     const second = sampleResult("llama3.1:8b");
 
     const firstPath = await store.saveResult(first);
@@ -163,7 +164,8 @@ describe("store", () => {
 
     const loaded = await store.loadResults();
     expect(loaded).toHaveLength(2);
-    expect(loaded.map((r) => r.model).sort()).toEqual(["llama3.1:8b", "qwen2.5:7b"]);
+    expect(loaded).toContainEqual(first);
+    expect(loaded).toContainEqual(second);
   });
 
   it("returns default config then persists config updates", async () => {

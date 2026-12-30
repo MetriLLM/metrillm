@@ -175,7 +175,7 @@ describe("mcp tools runtime support", () => {
     });
   });
 
-  it("forwards llama-cpp backend to benchCommand", async () => {
+  it.each(["llama-cpp", "mlx-lm", "vllm"])("forwards %s and explicit thinking mode to benchCommand", async runtime => {
     benchCommandMock.mockResolvedValueOnce({
       failedModels: [],
       results: [
@@ -196,17 +196,19 @@ describe("mcp tools runtime support", () => {
     const { runBenchmarkSchema, handleRunBenchmark } = await import("../mcp/src/tools.js");
     const parsed = runBenchmarkSchema.parse({
       model: "Qwen3-8B-Q4_K_M.gguf",
-      runtime: "llama-cpp",
+      runtime,
+      thinking: true,
       perfOnly: true,
     });
     const output = await handleRunBenchmark(parsed);
     const body = JSON.parse(output) as { success: boolean; model: string; verdict: string };
 
-    expect(setRuntimeByNameMock).toHaveBeenCalledWith("llama-cpp");
+    expect(setRuntimeByNameMock).toHaveBeenCalledWith(runtime);
     expect(benchCommandMock).toHaveBeenCalledWith(
       expect.objectContaining({
         model: "Qwen3-8B-Q4_K_M.gguf",
-        backend: "llama-cpp",
+        backend: runtime,
+        thinking: true,
         perfOnly: true,
         json: true,
         share: false,

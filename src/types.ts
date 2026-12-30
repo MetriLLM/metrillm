@@ -1,5 +1,9 @@
-export const SUPPORTED_RUNTIME_BACKENDS = ["ollama", "lm-studio", "llama-cpp"] as const;
+export const SUPPORTED_RUNTIME_BACKENDS = ["ollama", "lm-studio", "llama-cpp", "mlx-lm", "vllm"] as const;
 export type RuntimeBackend = (typeof SUPPORTED_RUNTIME_BACKENDS)[number];
+
+export function isLocalOnlyBackend(value: unknown): value is "mlx-lm" | "vllm" {
+  return value === "mlx-lm" || value === "vllm";
+}
 
 export function isRuntimeBackend(value: unknown): value is RuntimeBackend {
   return SUPPORTED_RUNTIME_BACKENDS.some((backend) => backend === value);
