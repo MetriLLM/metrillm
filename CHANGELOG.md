@@ -7,7 +7,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-30
+## [0.4.0] - 2026-12-30
+
+### Added
+
+- Run local diagnostics against MLX-LM and vLLM from the CLI or MCP. Use `metrillm list --backend mlx-lm` or `metrillm list --backend vllm`, then pass an advertised ID with `--model`. Results stay on your machine.
+- Benchmark llama.cpp from the CLI or MCP. Only share a full result with a public model alias and explicit confirmation. Shared llama.cpp results have no leaderboard rank.
+- Try the offline document pilot from a source checkout. It checks citations and missing information on a local llama.cpp server.
+
+### Changed
+
+- Terminal output now warns about scoring errors in historical results. Raw JSON retains its existing format. Treat them as records of past runs. The experimental Score v1 calculator runs offline and does not issue public rankings.
+
+## [0.3.0] - 2026-12-30 (tag only, unpublished on npm)
 
 ### Added
 

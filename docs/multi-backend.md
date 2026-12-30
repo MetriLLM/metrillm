@@ -62,7 +62,22 @@ metrillm bench --backend vllm --model '<listed-id>' --perf-only
 
 Remove `--perf-only` for the historical quality exercises. Use `--thinking` (MCP `thinking: true`) for reasoning models that ignore the template setting. Set `MLX_LM_BASE_URL` or `VLLM_BASE_URL` to an HTTP origin on 127.0.0.1 or [::1], without a path. Each connector reads only its own optional bearer token (`MLX_LM_API_KEY` or `VLLM_API_KEY`).
 
-The MLX-LM catalog can include cached models. For vLLM, the CLI exposes only the first served ID. A [secondary alias](https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py) can return the first name in a response, preventing exact identity checks. The CLI requires a single advertised ID and leaves model loading, eviction and cache policy to the server. It records the selected backend, leaves format and version unknown and marks load time and resident memory unavailable. Throughput based on streamed text timing is an estimate. If no performance prompt produces visible text, the run stops without a score because time to first visible token is unavailable. These diagnostics cannot be uploaded through the CLI or MCP and do not enter Score v1. Both adapters have loopback protocol tests. On Apple silicon, MLX-LM 0.32.2 served a tiny randomly initialized Llama model through discovery, warmup and five performance prompts. This checks transport only. Native vLLM validation is pending.
+The MLX-LM catalog can include cached models. For vLLM, the CLI exposes only the first served ID. A [secondary alias](https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py) can return the first name in a response, preventing exact identity checks. The CLI requires a single advertised ID and leaves model loading, eviction and cache policy to the server. It records the selected backend, leaves format and version unknown and marks load time and resident memory unavailable. Throughput based on streamed text timing is an estimate. If no performance prompt produces visible text, the run stops without a score because time to first visible token is unavailable. These diagnostics cannot be uploaded through the CLI or MCP and do not enter Score v1. Both adapters have loopback protocol tests. On Apple silicon, MLX-LM 0.32.2 served a tiny randomly initialized Llama model through discovery, warmup and five performance prompts. On Linux ARM64, vLLM 0.36.0 served a one-layer Llama with random weights on CPU. The 0.4.0 CLI found the model, ran warmup and five performance prompts, flagged missing load time and memory data, and rejected sharing. MCP listed the model, ran a benchmark and read the saved result. These checks cover integration only. CUDA performance and GPU memory reporting remain unverified.
+
+To repeat the Linux check with a local Llama checkpoint that includes a chat template, use the [CPU image](https://docs.vllm.ai/en/stable/getting_started/installation/cpu/) on an ARM64 host. Run the CLI commands above with model ID `tiny-linux`. The test used the following image and memory limits.
+
+```bash
+docker run --rm -p 127.0.0.1:8000:8000 --shm-size=1g \
+  -v "$MODEL_DIR:/model:ro" -e HF_HUB_OFFLINE=1 -e VLLM_NO_USAGE_STATS=1 \
+  -e VLLM_CPU_OMP_THREADS_BIND=nobind -e OMP_NUM_THREADS=3 \
+  -e VLLM_ENABLE_V1_MULTIPROCESSING=0 \
+  vllm/vllm-openai-cpu@sha256:285fc0a44769c35eb97b5e8f024fd3d7226fa3a59c7fff2a3cfdad77e7838d12 \
+  /model --served-model-name tiny-linux --host 0.0.0.0 --port 8000 \
+  --dtype float32 --max-model-len 1024 --max-num-seqs 1 --enforce-eager \
+  --kv-cache-memory-bytes 33554432
+```
+
+The test ran both clients in the server’s isolated network namespace. The example instead publishes the port on host loopback for a locally installed CLI. Use a small checkpoint compatible with CPU attention. The test model had two attention heads of dimension 64.
 
 ## llama.cpp
 
