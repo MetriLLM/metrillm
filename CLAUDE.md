@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-MetriLLM — CLI benchmark tool for local LLM models (Ollama and LM Studio). Measures performance (tok/s, TTFT, memory, CPU load), quality (reasoning, math, coding, instruction following, structured output, multilingual), and computes a hardware fitness verdict.
+MetriLLM — CLI benchmark tool for local LLM models (Ollama, LM Studio and llama.cpp). Measures performance (tok/s, TTFT, memory, CPU load), quality (reasoning, math, coding, instruction following, structured output, multilingual), and computes a hardware fitness verdict.
 
 ## Commands
 
@@ -95,14 +95,12 @@ Release is triggered by pushing a `v*` tag. Workflow: `.github/workflows/release
 | 11 | GitHub Release | Release workflow (auto, extracts CHANGELOG) | Yes |
 | 12 | Smoke tests (Ubuntu/macOS/Windows) | Release workflow (auto) | Yes |
 | 13 | Homebrew formula | `./scripts/update-homebrew-formula.sh X.Y.Z` then commit | No |
-| 14 | MCP Registry | `cd mcp && mcp-publisher publish` (requires `mcp-publisher login github` first) | No |
+| 14 | MCP Registry | Release workflow via GitHub OIDC after npm propagation | Yes |
 
 **Release checklist order**:
 1. Bump all versions (steps 1-7), commit
 2. Run `npm run ci:verify` locally before tagging
-3. Tag and push (step 8) — triggers automated steps 9-12
+3. Tag and push (step 8) — triggers automated steps 9-12 and 14
 4. Wait for Release workflow to be fully green
 5. Run Homebrew formula update (step 13), commit and push
-6. Publish to MCP Registry (step 14)
-
-**GitHub Device Flow via Playwright**: The per-character code input on `github.com/login/device` requires `keyboard.type('CODE', { delay: 100 })` — `fill()` does not work on these individual character textboxes.
+6. Verify the version in the MCP Registry (step 14).

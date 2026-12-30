@@ -85,7 +85,7 @@ GitHub Actions (`.github/workflows/ci.yml`): typecheck + coverage + build + audi
 
 Triggered by pushing a `v*` git tag. Workflow: `.github/workflows/release.yml`.
 
-**Automated** (via release workflow): npm publish (`metrillm` + `metrillm-mcp`), GitHub Release with changelog extraction, smoke tests on Ubuntu/macOS/Windows.
+**Automated** (via release workflow): npm publish (`metrillm` + `metrillm-mcp`), MCP Registry via GitHub OIDC after npm propagation, GitHub Release with changelog extraction, smoke tests on Ubuntu/macOS/Windows.
 
 **Manual steps required before tagging**:
 1. Bump version in: `package.json`, `mcp/package.json`, `mcp/server.json`, `plugins/claude-code/.claude-plugin/plugin.json`, `plugins/cursor/.cursor-plugin/plugin.json`
@@ -95,6 +95,6 @@ Triggered by pushing a `v*` git tag. Workflow: `.github/workflows/release.yml`.
 
 **Manual steps required after release workflow completes**:
 5. Homebrew: `./scripts/update-homebrew-formula.sh X.Y.Z`, commit and push
-6. MCP Registry: `cd mcp && mcp-publisher publish` (requires prior `mcp-publisher login github`)
+6. Verify the MCP Registry lists the same version as `mcp/server.json`.
 
 **Distribution channels**: npm (metrillm), npm (metrillm-mcp), GitHub Release, Homebrew tap, MCP Registry, Claude Code plugin, Cursor plugin.

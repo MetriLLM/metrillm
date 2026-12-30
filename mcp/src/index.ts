@@ -2,6 +2,7 @@
 // to stderr before any CLI module can write to stdout at module level.
 import "./setup.js";
 
+import { getCliVersion } from "#cli/core/app-meta.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
@@ -20,7 +21,7 @@ import {
 
 const server = new McpServer({
   name: "metrillm",
-  version: "0.2.1",
+  version: getCliVersion(),
 });
 
 // Register tools

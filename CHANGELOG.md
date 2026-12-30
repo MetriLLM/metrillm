@@ -7,12 +7,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
 ### Added
 
-- Benchmark GGUF models through a local llama.cpp server from the CLI or MCP. Results stay local while score comparability is being evaluated.
+- Benchmark GGUF models through a local llama.cpp server from the CLI or MCP. Results stay local by default. To share a full run, start the server with a public model alias that contains no file path. Use `--share` without `--json` in the CLI or set `confirmPublic: true` in MCP. Shared llama.cpp results appear on a public page without a leaderboard rank.
 
 ### Fixed
 
+- MCP clients now see the installed server version when they connect.
 - Ollama uses the configured host for generation as well as version checks.
 - Saving settings replaces the previous file only after the new private file has been written.
 - A retry of the same saved result returns its existing URL without changing the contributor.

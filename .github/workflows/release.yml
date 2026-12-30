@@ -109,6 +109,16 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --access public --provenance || { [ $? -eq 1 ] && npm view metrillm-mcp@"$(node -p 'require("./package.json").version')" version && echo "Version already published, skipping" || exit 1; }
 
+      - name: Publish to the MCP Registry
+        working-directory: mcp
+        run: |
+          curl -fsSL --retry 3 https://github.com/modelcontextprotocol/registry/releases/download/v1.8.61/mcp-publisher_linux_amd64.tar.gz -o publisher.tgz
+          echo "039c203f359a4546175ff29586e998707c988c74d8dc50e632259abf8dd82be5  publisher.tgz" | sha256sum --check
+          tar -xzf publisher.tgz mcp-publisher
+          ./mcp-publisher wait-for-npm --timeout=4m server.json
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish --skip-existing
+
   github-release:
     name: GitHub Release
     needs: publish-npm
@@ -137,9 +147,11 @@ jobs:
             changelog="See [CHANGELOG.md](CHANGELOG.md) for details."
           fi
           EOF=$(dd if=/dev/urandom bs=15 count=1 status=none | base64)
-          echo "body<<$EOF" >> "$GITHUB_OUTPUT"
-          echo "$changelog" >> "$GITHUB_OUTPUT"
-          echo "$EOF" >> "$GITHUB_OUTPUT"
+          {
+            echo "body<<$EOF"
+            echo "$changelog"
+            echo "$EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
         env:
@@ -175,7 +187,7 @@ jobs:
         shell: bash
         run: |
           for i in $(seq 1 18); do
-            if npm view "metrillm@${{ steps.version.outputs.version }}" version 2>/dev/null | grep -q "${{ steps.version.outputs.version }}"; then
+            if [[ "$(npm view "metrillm@${{ steps.version.outputs.version }}" version 2>/dev/null)" == "${{ steps.version.outputs.version }}" ]]; then
               echo "Version ${{ steps.version.outputs.version }} available on npm"
               exit 0
             fi
