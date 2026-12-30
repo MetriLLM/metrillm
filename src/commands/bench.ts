@@ -76,6 +76,8 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
 
   const shouldSetExitCode = options.setExitCode !== false;
   const silent = options.json === true;
+  const localOnly = runtimeName === "llama-cpp";
+  const canShareResults = !options.perfOnly && !localOnly;
   const shouldUnloadAfterModel =
     options.unloadAfterBench ?? (!options.model || options.ciNoMenu === true);
 
@@ -158,8 +160,16 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
     }
   }
 
+  // Single-model servers may silently ignore a stale name. Use the advertised ID (including --alias).
+  if (localOnly && options.model && !allModels.some(entry => entry.name === options.model)) {
+    const message = "Model not advertised by llama.cpp. Check the server alias with metrillm list --backend llama-cpp.";
+    if (!silent) errorMsg(message);
+    if (shouldSetExitCode) process.exitCode = 1;
+    return { results: [], failedModels: [options.model] };
+  }
+
   // Show one-time telemetry notice
-  if (!silent) await showTelemetryNotice();
+  if (!silent && !localOnly) await showTelemetryNotice();
 
   setRuntimeKeepAlive(options.keepAlive);
 
@@ -199,7 +209,7 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
       }
 
       const benchStartTime = Date.now();
-      await trackBenchStarted({
+      if (!localOnly) await trackBenchStarted({
         model: modelName,
         os: hardware.os,
         arch: hardware.arch,
@@ -317,7 +327,7 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
         };
         results.push(benchResult);
 
-        await trackBenchCompleted({
+        if (!localOnly) await trackBenchCompleted({
           model: modelName,
           verdict: fitness.verdict,
           globalScore: fitness.globalScore,
@@ -339,12 +349,13 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
         }
 
         // Upload immediately after each model (when --share is enabled and quality was run)
-        if (!options.perfOnly && !silent && options.share === true) {
+        if (canShareResults && !silent && options.share === true) {
           const uploadSpinner = createSpinner("Uploading result...");
           uploadSpinner.start();
           try {
             const uploaded = await uploadBenchResult(benchResult);
-            uploadSpinner.succeed(`Shared! ${uploaded.url}`);
+            uploadSpinner.succeed(`${uploaded.alreadyShared ? "Already shared:" : "Shared!"} ${uploaded.url}`);
+            if (uploaded.contactFailed) warnMsg("Result shared, but contact details could not be saved.");
             if (uploaded.rankGlobalPct != null) {
               const parts: string[] = [`Top ${uploaded.rankGlobalPct}% globally`];
               if (uploaded.rankCpuPct != null) {
@@ -352,7 +363,7 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
               }
               successMsg(`  → ${parts.join(" · ")}`);
             }
-            await trackBenchShared({ model: benchResult.model, verdict: benchResult.fitness.verdict });
+            if (!uploaded.alreadyShared) await trackBenchShared({ model: benchResult.model, verdict: benchResult.fitness.verdict });
           } catch (err) {
             const msg = err instanceof Error ? err.message : "Unknown error";
             uploadSpinner.fail(`Upload failed: ${msg}`);
@@ -394,10 +405,11 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
     }
 
     // Share prompt (interactive) for results not yet uploaded (i.e. --share was not passed)
-    const canShareResults = !options.perfOnly;
     if (!canShareResults) {
       if (!silent && options.share === true) {
-        warnMsg("Sharing is not available in performance-only mode. Run a full benchmark to upload results.");
+        warnMsg(localOnly
+          ? "llama.cpp results are local only. Public scoring is not available yet."
+          : "Sharing is not available in performance-only mode. Run a full benchmark to upload results.");
       }
     } else if (!silent && results.length > 0 && options.share !== true && options.share !== false && !options.ciNoMenu) {
       for (const result of results) {
@@ -439,7 +451,8 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
           uploadSpinner.start();
           try {
             const uploaded = await uploadBenchResult(uploadPayload, { submitterEmail });
-            uploadSpinner.succeed(`Shared! ${uploaded.url}`);
+            uploadSpinner.succeed(`${uploaded.alreadyShared ? "Already shared:" : "Shared!"} ${uploaded.url}`);
+            if (uploaded.contactFailed) warnMsg("Result shared, but contact details could not be saved.");
             if (uploaded.rankGlobalPct != null) {
               const parts: string[] = [`Top ${uploaded.rankGlobalPct}% globally`];
               if (uploaded.rankCpuPct != null) {
@@ -447,7 +460,7 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
               }
               successMsg(`  → ${parts.join(" · ")}`);
             }
-            await trackBenchShared({ model: result.model, verdict: result.fitness.verdict });
+            if (!uploaded.alreadyShared) await trackBenchShared({ model: result.model, verdict: result.fitness.verdict });
             openUrl(uploaded.url);
           } catch (err) {
             const msg = err instanceof Error ? err.message : "Unknown error";

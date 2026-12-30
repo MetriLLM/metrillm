@@ -7,7 +7,7 @@
  * - Broken persistence causes confusing behavior across runs.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { stat, chmod, symlink, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { BenchResult } from "../src/types.js";
@@ -98,6 +98,27 @@ describe("store", () => {
     if (fakeHome) {
       await rm(fakeHome, { recursive: true, force: true });
     }
+  });
+
+  it.skipIf(process.platform === "win32")("restricts pre-existing profiles when saving contact details", async () => {
+    const store = await import("../src/core/store.js");
+    const path = join(fakeHome, ".metrillm", "config.json");
+    await store.saveConfig({ autoShare: "ask" });
+    await chmod(path, 0o644);
+    await store.saveConfig({ autoShare: "ask", submitterEmail: "test@example.com" });
+    expect((await stat(path)).mode & 0o777).toBe(0o600);
+    expect((await store.loadConfig()).submitterEmail).toBe("test@example.com");
+  });
+
+  it("does not follow a result link when asked to share a saved file", async () => {
+    const store = await import("../src/core/store.js");
+    const result = sampleResult("link-test");
+    result.metadata.runtimeBackend = "llama-cpp";
+    const target = await store.saveResult(result);
+    const link = join(store.getResultsDir(), "alias.json");
+    await symlink(target, link, "file");
+    const { handleShareResult } = await import("../mcp/src/tools.js");
+    await expect(handleShareResult({ resultFile: link })).rejects.toThrow("regular file");
   });
 
   it("saves and loads benchmark results", async () => {

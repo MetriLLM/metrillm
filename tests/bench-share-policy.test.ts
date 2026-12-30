@@ -248,6 +248,23 @@ describe("bench share policy", () => {
     promptShareMock.mockResolvedValue("share");
   });
 
+  it("keeps llama.cpp runs off both telemetry and the leaderboard even with --share", async () => {
+    const { trackBenchStarted, trackBenchCompleted } = await import("../src/core/telemetry.js");
+    getRuntimeNameMock.mockReturnValue("llama-cpp");
+    await benchCommand({ model: "test-model", share: true, setExitCode: false });
+    expect(saveResultMock).toHaveBeenCalled();
+    expect(uploadBenchResultMock).not.toHaveBeenCalled();
+    expect(trackBenchStarted).not.toHaveBeenCalled();
+    expect(trackBenchCompleted).not.toHaveBeenCalled();
+  });
+
+  it("rejects a stale llama.cpp alias before scoring the loaded model", async () => {
+    getRuntimeNameMock.mockReturnValue("llama-cpp");
+    const run = await benchCommand({ model: "stale", setExitCode: false });
+    expect(run.failedModels).toEqual(["stale"]);
+    expect(saveResultMock).not.toHaveBeenCalled();
+  });
+
   it("never uploads when perf-only is enabled", async () => {
     await benchCommand({
       model: "test-model",

@@ -482,6 +482,7 @@ function printQuickCommands(): void {
   const backendExamples = [
     `metrillm list --backend ${defaultBackend}`,
     "metrillm list --backend lm-studio",
+    "metrillm list --backend llama-cpp",
     `metrillm bench --backend ${defaultBackend} --model <model-name>`,
     "metrillm bench --backend lm-studio --model <model-name>",
   ];
@@ -599,7 +600,7 @@ interface SettingsMenuDeps {
 }
 
 function resolveConfiguredBackend(config: MetriLLMConfig): RuntimeBackend {
-  return config.runtimeBackend === "lm-studio" ? "lm-studio" : "ollama";
+  return config.runtimeBackend ?? "ollama";
 }
 
 function settingsMenuOptions(
@@ -673,6 +674,11 @@ async function defaultSelectRuntimeBackend(currentBackend: RuntimeBackend): Prom
         label: "LM Studio",
         value: "lm-studio",
         hint: "Use models served by LM Studio local server.",
+      },
+      {
+        label: "llama.cpp",
+        value: "llama-cpp",
+        hint: "Run local benchmarks with GGUF models served by llama-server.",
       },
     ],
     {

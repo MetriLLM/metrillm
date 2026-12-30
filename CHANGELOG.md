@@ -7,6 +7,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Benchmark GGUF models through a local llama.cpp server from the CLI or MCP. Results stay local while score comparability is being evaluated.
+
+### Fixed
+
+- Ollama uses the configured host for generation as well as version checks.
+- Saving settings replaces the previous file only after the new private file has been written.
+- A retry of the same saved result returns its existing URL without changing the contributor.
+- A failed contact update no longer goes unnoticed after a successful upload.
+- Progress messages go to stderr so callers can parse the JSON output.
+- MCP validates local benchmark files before sharing and rejects symbolic links.
+
 ## [0.2.6] - 2026-03-16
 
 ### Fixed

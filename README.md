@@ -27,7 +27,7 @@ metrillm bench
 ## What You Get
 
 - **Performance metrics**: tokens/sec, time to first token, memory usage, load time
-- **Quality evaluation**: reasoning, coding, math, instruction following, structured output, multilingual (14 prompts, 6 categories)
+- **Quality evaluation**: reasoning, coding, math, instruction following, structured output, multilingual (190 questions, 6 categories)
 - **Global score** (0-100): 30% hardware fit + 70% quality
 - **Verdict**: EXCELLENT / GOOD / MARGINAL / NOT RECOMMENDED
 - **One-click share**: `--share` uploads your result and gives you a public URL + leaderboard rank
@@ -51,10 +51,16 @@ metrillm bench
 
 **Key takeaway**: Small models (1-4B) fly on Apple Silicon. Larger models (14B+) with thinking chains can choke even on capable hardware. [See full leaderboard &rarr;](https://metrillm.dev)
 
+## Sharing and retries
+
+Sharing publishes the benchmark. If a response is lost, retry the same saved file with MCP’s `share_result`. A matching run returns its original public link. Changing the nickname on a retry does not change attribution. A different result with the same identifier is rejected. An optional contact update can fail independently of the public result.
+
+Self-hosted deployments need the [optional contact RPC](docs/self-hosted-contact.sql) to register a contact. It requires the existing benchmark_leads table with a unique email_hash and the anon role. Install it when missing. Before replacing the June implementation, back up and compare the function definition and grants. Anonymous retries leave the existing contact unchanged. Revoke anonymous execution if you need to suspend registrations. To undo a new installation, drop only the added function with signature `public.upsert_benchmark_lead(text, text, text)`. Benchmark uploads do not depend on contact storage.
+
 ## Install
 
 > Requires [Node 20+](https://nodejs.org/) and a local runtime:
-> [Ollama](https://ollama.com/) or [LM Studio](https://lmstudio.ai/).
+> [Ollama](https://ollama.com/), [LM Studio](https://lmstudio.ai/), or [llama.cpp](docs/multi-backend.md#llamacpp).
 
 ```bash
 # Install globally
@@ -130,6 +136,9 @@ Alternatively, use `npx metrillm@latest` which bypasses the issue entirely.
 |---|---|---|---|
 | Ollama | `--backend ollama` | `http://127.0.0.1:11434` | `OLLAMA_HOST` (optional) |
 | LM Studio | `--backend lm-studio` | `http://127.0.0.1:1234` | `LM_STUDIO_BASE_URL` (optional), `LM_STUDIO_API_KEY` (optional) |
+| llama.cpp | `--backend llama-cpp` | `http://127.0.0.1:8080` | `LLAMA_CPP_BASE_URL` (optional), `LLAMA_CPP_API_KEY` (optional) |
+
+See [llama.cpp setup and available metrics](docs/multi-backend.md#llamacpp). Results from this backend are for local use.
 
 Shared runtime env:
 - `METRILLM_STREAM_STALL_TIMEOUT_MS` (optional): stream watchdog for all backends, default `30000`, `0` disables it

@@ -1,4 +1,6 @@
-import { mkdir, writeFile, readFile, readdir } from "node:fs/promises";
+import { parseRuntimeBackend, type RuntimeBackend } from "../types.js";
+import { randomUUID } from "node:crypto";
+import { rename, unlink, mkdir, writeFile, readFile, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { BenchResult } from "../types.js";
@@ -14,7 +16,7 @@ export interface MetriLLMConfig {
   telemetry?: boolean;        // true = opt-in, false = opt-out, undefined = not yet decided
   submitterNickname?: string;
   submitterEmail?: string;
-  runtimeBackend?: "ollama" | "lm-studio";
+  runtimeBackend?: RuntimeBackend;
 }
 
 const DEFAULT_CONFIG: MetriLLMConfig = {
@@ -23,13 +25,6 @@ const DEFAULT_CONFIG: MetriLLMConfig = {
 
 async function ensureDirs(): Promise<void> {
   await mkdir(RESULTS_DIR, { recursive: true });
-}
-
-function parseRuntimeBackend(value: unknown): MetriLLMConfig["runtimeBackend"] | undefined {
-  if (value === "ollama" || value === "lm-studio") {
-    return value;
-  }
-  return undefined;
 }
 
 function parseAutoShareConfig(
@@ -135,7 +130,14 @@ export async function loadConfig(): Promise<MetriLLMConfig> {
 
 export async function saveConfig(config: MetriLLMConfig): Promise<void> {
   await ensureDirs();
-  await writeFile(CONFIG_PATH, JSON.stringify(config, null, 2), "utf8");
+  const temporary = `${CONFIG_PATH}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, JSON.stringify(config, null, 2), { mode: 0o600, flag: "wx" });
+    await rename(temporary, CONFIG_PATH);
+  } catch (error) {
+    await unlink(temporary).catch(() => {});
+    throw error;
+  }
 }
 
 export function getResultsDir(): string {

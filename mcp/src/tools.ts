@@ -1,6 +1,8 @@
 import { z } from "zod";
-import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { lstat, open, readFile, readdir } from "node:fs/promises";
+import { dirname, extname, isAbsolute, join, resolve } from "node:path";
+import { constants } from "node:fs";
+import { parseBenchResult } from "./bench-result-schema.js";
 import { homedir } from "node:os";
 import {
   listModels,
@@ -10,17 +12,22 @@ import {
 } from "../../src/core/runtime.js";
 import { benchCommand } from "../../src/commands/bench.js";
 import { uploadBenchResult } from "../../src/core/uploader.js";
-import type { BenchResult } from "../../src/types.js";
+import {
+  SUPPORTED_RUNTIME_BACKENDS,
+  parseRuntimeBackend,
+  normalizeRuntimeBackend,
+  type BenchResult,
+} from "../../src/types.js";
 
 // ── Schemas ──
 
-const SUPPORTED_RUNTIMES = ["ollama", "lm-studio"] as const;
+const SUPPORTED_RUNTIME_INPUTS = [...SUPPORTED_RUNTIME_BACKENDS, "llamacpp"] as const;
 
 const runtimeSchema = z
-  .enum(SUPPORTED_RUNTIMES)
+  .enum(SUPPORTED_RUNTIME_INPUTS)
   .optional()
   .default("ollama")
-  .describe("Inference runtime to use (ollama | lm-studio).");
+  .describe("Inference runtime to use (ollama | lm-studio | llama-cpp, also llamacpp).");
 
 export const listModelsSchema = z.object({
   runtime: runtimeSchema,
@@ -69,13 +76,13 @@ export const toolDefinitions = [
     name: "get_results",
     description:
       "Retrieve previously saved benchmark results from ~/.metrillm/results/. " +
-      "Optionally filter by model name. Returns an array of full benchmark result objects.",
+      "Optionally filter by model name. Returns summaries and local file paths.",
     inputSchema: getResultsSchema,
   },
   {
     name: "share_result",
     description:
-      "Upload a benchmark result to the public MetriLLM leaderboard. " +
+      "Share an Ollama or LM Studio result publicly only with explicit user consent. llama.cpp stays local. " +
       "Uses official upload defaults; METRILLM_* environment variables can override for self-hosted deployments. " +
       "The resultFile must be an absolute path to a JSON file in ~/.metrillm/results/.",
     inputSchema: shareResultSchema,
@@ -84,24 +91,7 @@ export const toolDefinitions = [
 
 // ── Helpers ──
 
-function assertRuntime(runtime: string): void {
-  if (!SUPPORTED_RUNTIMES.includes(runtime as (typeof SUPPORTED_RUNTIMES)[number])) {
-    throw new Error(
-      `Runtime "${runtime}" is not yet supported. Currently supported: ${SUPPORTED_RUNTIMES.join(", ")}. ` +
-        "New runtimes will be added as they become available in the MetriLLM CLI."
-    );
-  }
-}
-
 const RESULTS_DIR = join(homedir(), ".metrillm", "results");
-
-function normalizeResultRuntimeBackend(result: BenchResult): "ollama" | "lm-studio" {
-  const runtimeBackend = result.metadata?.runtimeBackend?.trim().toLowerCase();
-  if (runtimeBackend === "lm-studio") return "lm-studio";
-  if (runtimeBackend === "ollama") return "ollama";
-  // Legacy result files (before runtime metadata) are Ollama-only.
-  return "ollama";
-}
 
 // ── Mutex for benchmark serialization ──
 // The CLI uses a singleton runtime — concurrent benchmarks would corrupt results.
@@ -119,11 +109,11 @@ function withBenchLock<T>(fn: () => Promise<T>): Promise<T> {
 export async function handleListModels(
   args: z.infer<typeof listModelsSchema>
 ): Promise<string> {
-  assertRuntime(args.runtime);
+  const runtime = normalizeRuntimeBackend(args.runtime);
   return withBenchLock(async () => {
-    setRuntimeByName(args.runtime);
-    const runtimeDisplayName = getRuntimeDisplayName(args.runtime);
-    const runtimeModelHint = getRuntimeModelInstallHint(args.runtime);
+    setRuntimeByName(runtime);
+    const runtimeDisplayName = getRuntimeDisplayName(runtime);
+    const runtimeModelHint = getRuntimeModelInstallHint(runtime);
 
     const models = await listModels();
 
@@ -150,14 +140,14 @@ export async function handleListModels(
 export async function handleRunBenchmark(
   args: z.infer<typeof runBenchmarkSchema>
 ): Promise<string> {
-  assertRuntime(args.runtime);
-  const runtimeDisplayName = getRuntimeDisplayName(args.runtime);
+  const runtime = normalizeRuntimeBackend(args.runtime);
+  const runtimeDisplayName = getRuntimeDisplayName(runtime);
 
   return withBenchLock(async () => {
-  setRuntimeByName(args.runtime);
+  setRuntimeByName(runtime);
   const outcome = await benchCommand({
     model: args.model,
-    backend: args.runtime,
+    backend: runtime,
     perfOnly: args.perfOnly,
     json: true, // suppress all UI output
     share: false, // never auto-share from MCP
@@ -188,8 +178,8 @@ export async function handleRunBenchmark(
     performance: {
       tokensPerSecond: result.performance.tokensPerSecond,
       ttftMs: result.performance.ttft,
-      memoryUsedGB: result.performance.memoryUsedGB,
-      memoryPercent: result.performance.memoryPercent,
+      memoryUsedGB: result.performance.memoryFootprintAvailable === false ? null : result.performance.memoryUsedGB,
+      memoryPercent: result.performance.memoryFootprintAvailable === false ? null : result.performance.memoryPercent,
     },
     performanceScore: result.fitness.performanceScore,
     qualityScore: result.fitness.qualityScore,
@@ -202,7 +192,7 @@ export async function handleRunBenchmark(
 export async function handleGetResults(
   args: z.infer<typeof getResultsSchema>
 ): Promise<string> {
-  assertRuntime(args.runtime);
+  const runtime = normalizeRuntimeBackend(args.runtime);
 
   let files: string[];
   try {
@@ -231,8 +221,9 @@ export async function handleGetResults(
       const content = await readFile(join(RESULTS_DIR, file), "utf8");
       const result = JSON.parse(content) as BenchResult;
 
-      const resultRuntime = normalizeResultRuntimeBackend(result);
-      if (resultRuntime !== args.runtime) {
+      // Results without runtime metadata were produced by Ollama.
+      const resultRuntime = parseRuntimeBackend(result.metadata?.runtimeBackend ?? "ollama");
+      if (resultRuntime !== runtime) {
         continue;
       }
 
@@ -259,38 +250,30 @@ export async function handleGetResults(
 export async function handleShareResult(
   args: z.infer<typeof shareResultSchema>
 ): Promise<string> {
-  // Validate that the file is inside ~/.metrillm/results/ to prevent path traversal
-  const { resolve } = await import("node:path");
-  const resolvedPath = resolve(args.resultFile);
-  const resolvedResultsDir = resolve(RESULTS_DIR);
-  if (!resolvedPath.startsWith(resolvedResultsDir + "/")) {
-    throw new Error(
-      `Security: resultFile must be inside ${RESULTS_DIR}/. Got: ${args.resultFile}`
-    );
+  const file = resolve(args.resultFile);
+  if (!isAbsolute(args.resultFile) || dirname(file) !== resolve(RESULTS_DIR) || extname(file) !== ".json") {
+    throw new Error("Choose a JSON file directly inside the MetriLLM results directory.");
   }
-
-  let content: string;
-  try {
-    content = await readFile(resolvedPath, "utf8");
-  } catch {
-    throw new Error(`Cannot read result file: ${args.resultFile}`);
-  }
-
+  // Windows does not implement O_NOFOLLOW. Compare the open handle with
+  // the directory entry as well, so a replacement cannot change the target.
+  const entry = await lstat(file, { bigint: true });
+  if (!entry.isFile()) throw new Error("Choose a regular file, not a link.");
+  const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   let result: BenchResult;
   try {
-    result = JSON.parse(content) as BenchResult;
-  } catch {
-    throw new Error(`Invalid JSON in result file: ${args.resultFile}`);
-  }
-
-  if (!result.model || !result.performance || !result.fitness) {
-    throw new Error("File does not appear to be a valid MetriLLM benchmark result.");
+    const stat = await handle.stat({ bigint: true });
+    if (stat.dev !== entry.dev || stat.ino !== entry.ino) throw new Error("Result file changed.");
+    if (!stat.isFile() || stat.size > 5 * 1024 * 1024) throw new Error("Invalid benchmark file.");
+    result = parseBenchResult(JSON.parse(await handle.readFile("utf8")));
+  } finally {
+    await handle.close();
   }
 
   const uploaded = await uploadBenchResult(result);
 
   return JSON.stringify({
     success: true,
+    alreadyShared: uploaded.alreadyShared ?? false,
     id: uploaded.id,
     url: uploaded.url,
     rankGlobalPct: uploaded.rankGlobalPct,

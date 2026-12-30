@@ -2,7 +2,7 @@ import { abortOngoingRequests, generateStream, listRunningModels, getRuntimeName
 import { getMemoryUsage, detectThermalPressure, detectBatteryPowered, getSwapUsedGB, getCpuLoad } from "../core/hardware.js";
 import { estimateLoadedModelMemoryBytes } from "../core/lm-studio-client.js";
 import type { PerformanceMetrics, BenchEnvironment } from "../types.js";
-import { avg, stddev, withTimeout, hasThinkingContent, estimateTokenCount } from "../utils.js";
+import { InvalidBenchmarkError, avg, stddev, withTimeout, hasThinkingContent, estimateTokenCount } from "../utils.js";
 import { createSpinner, subStep } from "../ui/progress.js";
 import { withBenchmarkProfile } from "./profile.js";
 
@@ -92,7 +92,8 @@ export async function runPerformanceBench(
       abortOngoingRequests
     );
     const runtimeName = getRuntimeName();
-    const loadTimeAvailable = !(runtimeName === "lm-studio" && warmup.loadDuration === 0);
+    const loadTimeAvailable = runtimeName !== "llama-cpp"
+      && !(runtimeName === "lm-studio" && warmup.loadDuration === 0);
     const loadTime = warmup.loadDuration / 1e6; // ns -> ms
 
     // After warmup, query running models for accurate loaded size.
@@ -191,7 +192,7 @@ export async function runPerformanceBench(
         failedPrompts++;
         const message = err instanceof Error ? err.message : String(err);
         subStep(`  Prompt ${i + 1}: failed (${message})`);
-        if (failOnPromptError) {
+        if (failOnPromptError || err instanceof InvalidBenchmarkError) {
           throw err;
         }
       }
@@ -225,7 +226,7 @@ export async function runPerformanceBench(
     // Only treat runtime-reported running size as a true loaded-memory footprint
     // when the backend exposes a comparable in-memory value. LM Studio's size can
     // reflect local file/directory metadata rather than resident RAM usage.
-    const runtimeReportsComparableLoadedSize = runtimeName !== "lm-studio";
+    const runtimeReportsComparableLoadedSize = runtimeName !== "lm-studio" && runtimeName !== "llama-cpp";
     const estimatedLoadedModelSizeBytes =
       runtimeName === "lm-studio" && modelWasAlreadyLoaded
         ? await optionalProbe(() => estimateLoadedModelMemoryBytes(model), null)
@@ -235,10 +236,12 @@ export async function runPerformanceBench(
         ? thisModel.size
         : 0;
     const memoryFootprintAvailable =
-      runtimeReportsComparableLoadedSize
-        ? loadedModelSizeBytes > 0 || !modelWasAlreadyLoaded
-        : (estimatedLoadedModelSizeBytes ?? 0) > 0 || !modelWasAlreadyLoaded;
-    if (loadedModelSizeBytes > 0) {
+      runtimeName !== "llama-cpp"
+      && (loadedModelSizeBytes > 0 || (estimatedLoadedModelSizeBytes ?? 0) > 0 || !modelWasAlreadyLoaded);
+    if (runtimeName === "llama-cpp") {
+      memoryUsedGB = 0;
+      memoryPercent = 0;
+    } else if (loadedModelSizeBytes > 0) {
       memoryUsedGB = loadedModelSizeBytes / (1024 ** 3);
       memoryPercent = (memoryUsedGB / memAfter.totalGB) * 100;
     } else if ((estimatedLoadedModelSizeBytes ?? 0) > 0) {

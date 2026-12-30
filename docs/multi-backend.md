@@ -14,7 +14,7 @@ These are independent: a single backend (e.g. LM Studio) can serve both GGUF and
 | Ollama     | GGUF               | REST `/api`     | 11434        | `ollama serve`  |
 | LM Studio  | Runtime-dependent  | Native REST     | 1234         | `/api/v1/models`|
 | mlx-lm     | MLX                | OpenAI-compat   | 8080         | `/v1/models`    |
-| llama.cpp  | GGUF               | REST `/v1`      | 8080         | `/health`       |
+| llama.cpp  | GGUF               | Chat completions | 8080        | `/models`, `/v1/models` |
 | vLLM       | Safetensors, GGUF  | OpenAI-compat   | 8000         | `/v1/models`    |
 
 LM Studio notes:
@@ -25,7 +25,40 @@ LM Studio notes:
 Shared stream stall timeout:
 - MetriLLM uses one cross-backend stream watchdog flag: `--stream-stall-timeout-ms`.
 - The matching environment variable is `METRILLM_STREAM_STALL_TIMEOUT_MS`.
-- Default is `30000` ms for both Ollama and LM Studio; `0` disables the watchdog.
+- Default is `30000` ms for all three runtimes; `0` disables the watchdog.
+
+## llama.cpp
+
+Start [llama-server](https://github.com/ggml-org/llama.cpp/tree/master/tools/server)
+with a GGUF chat model, then use the model ID listed by MetriLLM.
+
+```sh
+llama-server -m /path/to/model.gguf --host 127.0.0.1 -c 8192
+metrillm list --backend llama-cpp
+metrillm bench --backend llama-cpp --model '<listed-model-id>'
+```
+
+The CLI and MCP accept `llamacpp` as an alias and save results under
+`llama-cpp`. `LLAMA_CPP_BASE_URL` accepts an HTTP origin on `127.0.0.1` or
+`[::1]`. If the server requires authentication, set `LLAMA_CPP_API_KEY`.
+Use a llama-server process running on the benchmark machine. A loopback proxy
+can forward requests to another machine and does not establish hardware provenance.
+
+- Discovery uses the server's model IDs. Single-model servers report the served
+  model and router servers report which models are loaded.
+- Token counts and decode duration use the server's usage and timings when
+  supplied. Otherwise, throughput can use client timing and estimated tokens.
+  TTFT includes the wait for the first visible text. The tokenizer, chat
+  template, server settings and prompt cache can affect comparisons.
+- Model load time and per-model memory are unavailable. GGUF file size is an
+  inventory detail. Host memory and CPU readings describe the benchmark machine.
+- Non-thinking runs request `reasoning_effort: "none"` and fail if the response
+  exposes thinking content. Behavior depends on the chat template and server
+  version. For thinking benchmarks, configure the model and server to enable
+  thinking and run with `--thinking`.
+- llama-server controls keep-alive. MetriLLM can request unloading in router mode.
+- You can save and export results locally. Public sharing is disabled until
+  benchmark comparability is established.
 
 ## Model Formats
 

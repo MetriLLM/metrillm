@@ -4,11 +4,12 @@ Guidelines for AI agents and contributors working on this repository.
 
 ## Project Overview
 
-MetriLLM is an open-source CLI tool that benchmarks local LLM models running on Ollama or LM Studio. It measures performance (tok/s, TTFT, memory, CPU load) and quality (reasoning, math, coding, instruction following, structured output, multilingual), then computes a hardware fitness verdict.
+MetriLLM is an open-source CLI tool that benchmarks local LLM models running on Ollama, LM Studio, or llama.cpp. It measures performance (tok/s, TTFT, memory, CPU load) and quality (reasoning, math, coding, instruction following, structured output, multilingual), then computes a hardware fitness verdict.
 
 - **License**: Apache 2.0
 - **Language**: TypeScript (ESM, Node 20+)
-- **Runtimes**: Ollama (`src/core/ollama-client.ts`), LM Studio (`src/core/lm-studio-client.ts`), abstracted via `src/core/runtime.ts`
+- **Runtimes**: Ollama (`src/core/ollama-client.ts`), LM Studio (`src/core/lm-studio-client.ts`), llama.cpp (`src/core/llama-cpp-client.ts`), abstracted via `src/core/runtime.ts`
+- **llama.cpp results**: saved locally and excluded from public uploads. See [runtime setup and metric limits](docs/multi-backend.md#llamacpp).
 - **Companion repo**: `MetriLLM/metrillm-web` (private) — leaderboard website at `metrillm.dev`
 
 ## Project Structure
@@ -72,7 +73,7 @@ Run a single test: `npx vitest run tests/scoring.test.ts`
 
 ## Database
 
-Supabase (PostgreSQL) with RLS — public read + public insert, immutable rows. Upload credentials via env vars. Schema is not tracked in this repo.
+Supabase (PostgreSQL) with RLS — public read + public insert, immutable rows. Upload credentials via env vars. The migrations in supabase/migrations are historical. Compare the deployed schema and policies before any migration. Never replay the full history on an existing database.
 
 ## CI
 

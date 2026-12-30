@@ -47,6 +47,7 @@ Add to your editor's MCP configuration:
 - Node.js >= 20
 - One local runtime available:
   - [Ollama](https://ollama.com) (`ollama serve`)
+  - llama.cpp (local HTTP server on 127.0.0.1 or [::1], local results only)
   - [LM Studio](https://lmstudio.ai/) (Local Server enabled)
 - At least one model available on the selected runtime
 
@@ -58,7 +59,7 @@ List all locally available LLM models.
 
 | Param | Type | Default | Description |
 |---|---|---|---|
-| `runtime` | `"ollama" \| "lm-studio"` | `"ollama"` | Inference runtime |
+| `runtime` | `"ollama" \| "lm-studio" \| "llama-cpp"` | `"ollama"` | Inference runtime |
 
 **Example response:**
 ```json
@@ -77,7 +78,7 @@ Run a full benchmark (performance + quality) on a local model.
 | Param | Type | Default | Description |
 |---|---|---|---|
 | `model` | `string` | *(required)* | Model name (e.g. `"llama3.2:3b"`) |
-| `runtime` | `"ollama" \| "lm-studio"` | `"ollama"` | Inference runtime |
+| `runtime` | `"ollama" \| "lm-studio" \| "llama-cpp"` | `"ollama"` | Inference runtime |
 | `perfOnly` | `boolean` | `false` | If `true`, measure performance only (skip quality) |
 
 **Example response:**
@@ -104,7 +105,7 @@ Retrieve previous benchmark results stored locally.
 | Param | Type | Default | Description |
 |---|---|---|---|
 | `model` | `string` | *(optional)* | Filter by model name (substring match) |
-| `runtime` | `"ollama" \| "lm-studio"` | `"ollama"` | Inference runtime |
+| `runtime` | `"ollama" \| "lm-studio" \| "llama-cpp"` | `"ollama"` | Inference runtime |
 
 ### `share_result`
 
@@ -142,10 +143,10 @@ No code duplication — the MCP server imports CLI modules directly.
 | Ollama | Supported |
 | LM Studio | Supported |
 | MLX | Planned |
-| llama.cpp | Planned |
+| llama.cpp | Local only |
 | vLLM | Planned |
 
-The `runtime` parameter is present on every tool to prepare for multi-runtime support. Unimplemented runtimes return a clear error.
+Listing, benchmarking and history tools accept `runtime`. Sharing reads the backend from a saved JSON file and rejects llama.cpp results.
 
 ## License
 

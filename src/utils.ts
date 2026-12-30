@@ -108,7 +108,11 @@ export function isTimeoutError(err: unknown): boolean {
   return err instanceof Error && /timed out after/i.test(err.message);
 }
 
+// An incompatible runtime response invalidates the run, including earlier answers.
+export class InvalidBenchmarkError extends Error {}
+
 export function toBenchmarkFailureLabel(err: unknown): string {
+  if (err instanceof InvalidBenchmarkError) throw err;
   if (isTimeoutError(err)) return "TIMEOUT";
   const message = err instanceof Error ? err.message : String(err);
   const compact = message.replace(/\s+/g, " ").trim();
