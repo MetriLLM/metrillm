@@ -46,7 +46,7 @@ class Metrillm < Formula
   end
 
   test do
-    assert_match "Benchmark local LLMs", shell_output("#{bin}/metrillm --help")
+    assert_equal version.to_s, shell_output("#{bin}/metrillm --version").strip
   end
 end
 EOF
