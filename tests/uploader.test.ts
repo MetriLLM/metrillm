@@ -1,3 +1,4 @@
+import { parseBenchResult } from "../mcp/src/bench-result-schema.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BenchResult } from "../src/types.js";
 
@@ -7,7 +8,7 @@ const {
   insertMock,
   selectMock,
   singleMock,
-  upsertMock,
+  lookupMock,
   rpcMock,
 } = vi.hoisted(() => ({
   createClientMock: vi.fn(),
@@ -15,7 +16,7 @@ const {
   insertMock: vi.fn(),
   selectMock: vi.fn(),
   singleMock: vi.fn(),
-  upsertMock: vi.fn(),
+  lookupMock: vi.fn(),
   rpcMock: vi.fn(),
 }));
 
@@ -88,6 +89,13 @@ function sampleResult(): BenchResult {
 }
 
 describe("uploadBenchResult", () => {
+  it("rejects unexpected data in an otherwise shareable MCP result", () => {
+    const saved = sampleResult();
+    saved.hardware.gpuVramMB = 4095.5;
+    expect(parseBenchResult(saved)).toEqual(saved);
+    expect(() => parseBenchResult({ ...saved, privateNote: "private" })).toThrow("Invalid benchmark file");
+  });
+
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
@@ -98,12 +106,10 @@ describe("uploadBenchResult", () => {
 
     selectMock.mockReturnValue({ single: singleMock });
     insertMock.mockReturnValue({ select: selectMock });
-    upsertMock.mockResolvedValue({ error: null });
-    fromMock.mockImplementation((table: string) => {
-      if (table === "benchmark_leads") {
-        return { upsert: upsertMock };
-      }
-      return { insert: insertMock };
+    lookupMock.mockResolvedValue({ data: null, error: null });
+    fromMock.mockReturnValue({
+      insert: insertMock,
+      select: () => ({ eq: () => ({ maybeSingle: lookupMock }) }),
     });
     rpcMock.mockResolvedValue({ data: null, error: { message: "not found" } });
     createClientMock.mockReturnValue({ from: fromMock, rpc: rpcMock });
@@ -235,7 +241,7 @@ describe("uploadBenchResult", () => {
     expect(out.url).toBe("https://metrillm.dev/result/row-prod-placeholder");
   });
 
-  it("upserts submitter lead when profile is provided", async () => {
+  it("keeps the result URL and reports contact failure when the RPC is unavailable", async () => {
     singleMock.mockResolvedValueOnce({ data: { id: "row-lead" }, error: null });
     const { uploadBenchResult } = await import("../src/core/uploader.js");
 
@@ -251,16 +257,52 @@ describe("uploadBenchResult", () => {
     );
 
     expect(out.id).toBe("row-lead");
-    expect(fromMock).toHaveBeenCalledWith("benchmark_leads");
-    expect(upsertMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        email: "hello@example.com",
-        email_hash: "hash-123",
-        nickname: "cyril",
-        source: "cli",
-      }),
-      { onConflict: "email_hash" }
-    );
+    expect(out.contactFailed).toBe(true);
+    expect(rpcMock).toHaveBeenCalledWith("upsert_benchmark_lead", {
+      p_email: "hello@example.com", p_email_hash: "hash-123", p_nickname: "cyril",
+    });
+  });
+
+  it("recognizes the March score migration without permitting other edits", async () => {
+    const original = sampleResult();
+    original.fitness.qualityScore = { total: 50, reasoning: 10, math: 10, coding: 10, instructionFollowing: 10, structuredOutput: 5, multilingual: 5 };
+    original.fitness.globalScore = 58;
+    original.fitness.verdict = "MARGINAL";
+    const stored = structuredClone(original);
+    stored.fitness.globalScore = 56;
+    const { uploadBenchResult } = await import("../src/core/uploader.js");
+    for (const result of [stored, { ...stored, model: "different" }]) {
+      singleMock.mockResolvedValueOnce({ data: null, error: { code: "23505" } });
+      lookupMock.mockResolvedValueOnce({ data: { id: "original", result } });
+    }
+    await expect(uploadBenchResult(original)).resolves.toMatchObject({ alreadyShared: true });
+    await expect(uploadBenchResult(original)).rejects.toThrow("different result");
+  });
+
+  it("recovers a lost response without reassigning the original run", async () => {
+    singleMock.mockResolvedValueOnce({ data: null, error: { code: "23505" } });
+    lookupMock.mockResolvedValueOnce({ data: { id: "original", result: sampleResult() } });
+    const { uploadBenchResult } = await import("../src/core/uploader.js");
+    const retry = { ...sampleResult(), submitter: { nickname: "new", emailHash: "changed" } };
+    const out = await uploadBenchResult(retry, { submitterEmail: "new@example.com" });
+    expect(out.url).toBe("https://metrillm.dev/result/original");
+    expect(out.alreadyShared).toBe(true);
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses a conflicting payload that reuses a stored run hash", async () => {
+    singleMock.mockResolvedValueOnce({ data: null, error: { code: "23505" } });
+    lookupMock.mockResolvedValueOnce({ data: { id: "different", result: { ...sampleResult(), model: "different" } } });
+    const { uploadBenchResult } = await import("../src/core/uploader.js");
+    await expect(uploadBenchResult(sampleResult())).rejects.toThrow("different result");
+  });
+
+  it("keeps llama.cpp results local before any network request", async () => {
+    const { uploadBenchResult } = await import("../src/core/uploader.js");
+    const result = sampleResult();
+    result.metadata.runtimeBackend = "llama-cpp";
+    await expect(uploadBenchResult(result)).rejects.toThrow("local only");
+    expect(createClientMock).not.toHaveBeenCalled();
   });
 
   it("computes percentile ranks when score and counts are available", async () => {

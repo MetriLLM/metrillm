@@ -1,5 +1,6 @@
+import { isDeepStrictEqual } from "node:util";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { BenchResult } from "../types.js";
+import { parseRuntimeBackend, type BenchResult } from "../types.js";
 
 const SUPABASE_URL_DEFAULT = "https://phvvzbgasxobjzjnkewf.supabase.co";
 // Public anon key for the official read/insert-only leaderboard project (RLS enforced).
@@ -65,6 +66,8 @@ function assertUploaderConfig(config: {
 }
 
 export interface UploadResult {
+  alreadyShared?: boolean;
+  contactFailed?: boolean;
   id: string;
   url: string;
   rankGlobalPct: number | null;   // e.g. 15 = top 15%
@@ -90,10 +93,24 @@ function resolveUploadedModelFormat(result: BenchResult): string {
   return "unknown";
 }
 
+// March 2026 changed exactly these two JSON fields on scored 40/60 runs.
+// Accept only the known transition, and compare every other field as usual.
+function matchesReweightedResult(stored: BenchResult, retry: BenchResult): boolean {
+  const { hardwareFitScore: hw, qualityScore, globalScore, disqualifiers } = retry.fitness;
+  if (!qualityScore || globalScore !== Math.round(0.4 * hw + 0.6 * qualityScore.total)) return false;
+  const score = Math.round((3 * hw + 7 * qualityScore.total) / 10);
+  const verdict = disqualifiers.length || score < 40 ? "NOT RECOMMENDED"
+    : score >= 80 ? "EXCELLENT" : score >= 60 ? "GOOD" : "MARGINAL";
+  return isDeepStrictEqual(stored, { ...retry, fitness: { ...retry.fitness, globalScore: score, verdict } });
+}
+
 export async function uploadBenchResult(
   result: BenchResult,
   options: UploadBenchOptions = {}
 ): Promise<UploadResult> {
+  if (parseRuntimeBackend(result.metadata.runtimeBackend) === "llama-cpp") {
+    throw new Error("llama.cpp benchmarks are local only while score comparability is being evaluated.");
+  }
   const config = resolveUploaderConfig();
   assertUploaderConfig(config);
   const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey);
@@ -134,60 +151,54 @@ export async function uploadBenchResult(
     .select("id")
     .single();
 
+  let id: string;
   if (error) {
-    if (error.code === "23505") {
-      // Unique constraint violation on raw_log_hash = duplicate upload
-      throw new Error("This benchmark result has already been uploaded.");
+    if (error.code !== "23505") throw new Error(`Upload failed: ${error.message}`);
+    // A retry can follow a committed insert whose response was lost. Never
+    // update ownership or contact details on the strength of a public hash.
+    const { data: existing, error: lookupError } = await supabase
+      .from("benchmarks")
+      .select("id, result")
+      .eq("raw_log_hash", row.raw_log_hash)
+      .maybeSingle();
+    if (lookupError || !existing) throw new Error("This benchmark result has already been uploaded.");
+    const { submitter: _original, ...stored } = existing.result;
+    const { submitter: _retry, ...retry } = JSON.parse(JSON.stringify(result)) as BenchResult;
+    const vram = stored.hardware?.gpuVramMB;
+    if (typeof vram === "string" && /^\d{1,9}$/.test(vram) && typeof retry.hardware.gpuVramMB === "number") {
+      stored.hardware = { ...stored.hardware, gpuVramMB: Number(vram) };
     }
-    throw new Error(`Upload failed: ${error.message}`);
+    if (!isDeepStrictEqual(stored, retry) && !matchesReweightedResult(stored, retry)) {
+      throw new Error("This run identifier belongs to a different result. No changes were made.");
+    }
+    id = existing.id;
+  } else {
+    id = data.id;
   }
 
-  const id = data.id as string;
   const url = `${config.publicResultBaseUrl.replace(/\/+$/, "")}/result/${id}`;
-
-  await upsertLeadBestEffort(
-    supabase,
-    options.submitterEmail,
-    result.submitter?.nickname ?? null,
-    result.submitter?.emailHash ?? null
-  );
+  const status: Pick<UploadResult, "alreadyShared" | "contactFailed"> = {};
+  if (error) {
+    status.alreadyShared = true;
+  } else if (options.submitterEmail && result.submitter?.emailHash) {
+    try {
+      const { error: contactError } = await supabase.rpc("upsert_benchmark_lead", {
+        p_email: options.submitterEmail,
+        p_email_hash: result.submitter.emailHash,
+        p_nickname: result.submitter.nickname,
+      });
+      if (contactError) status.contactFailed = true;
+    } catch {
+      status.contactFailed = true;
+    }
+  }
 
   const rank = await getRank(
     supabase,
     result.fitness.globalScore,
     result.hardware.cpu
   );
-  return { id, url, ...rank };
-}
-
-async function upsertLeadBestEffort(
-  supabase: SupabaseClient,
-  email: string | undefined,
-  nickname: string | null,
-  emailHash: string | null
-): Promise<void> {
-  if (!email || !emailHash) return;
-
-  try {
-    const { error } = await supabase
-      .from("benchmark_leads")
-      .upsert(
-        {
-          email,
-          email_hash: emailHash,
-          nickname,
-          source: "cli",
-          last_seen_at: new Date().toISOString(),
-        },
-        { onConflict: "email_hash" }
-      );
-
-    if (error) {
-      throw error;
-    }
-  } catch {
-    // Lead collection is best-effort and must not block benchmark uploads.
-  }
+  return { id, url, ...rank, ...status };
 }
 
 async function getRank(

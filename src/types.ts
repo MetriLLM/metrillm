@@ -1,3 +1,24 @@
+export const SUPPORTED_RUNTIME_BACKENDS = ["ollama", "lm-studio", "llama-cpp"] as const;
+export type RuntimeBackend = (typeof SUPPORTED_RUNTIME_BACKENDS)[number];
+
+export function isRuntimeBackend(value: unknown): value is RuntimeBackend {
+  return SUPPORTED_RUNTIME_BACKENDS.some((backend) => backend === value);
+}
+
+export function parseRuntimeBackend(value: unknown): RuntimeBackend | undefined {
+  const candidate = typeof value === "string" ? value.trim().toLowerCase() : undefined;
+  if (candidate === "llamacpp") return "llama-cpp";
+  return isRuntimeBackend(candidate) ? candidate : undefined;
+}
+
+export function normalizeRuntimeBackend(value = "ollama"): RuntimeBackend {
+  const backend = parseRuntimeBackend(value);
+  if (backend) return backend;
+  throw new Error(
+    `Unsupported backend "${value}". Supported backends: ${SUPPORTED_RUNTIME_BACKENDS.join(", ")}`
+  );
+}
+
 // ── Hardware ──────────────────────────────────────────────
 export interface HardwareInfo {
   cpu: string;
@@ -182,7 +203,7 @@ export interface RunMetadata {
   benchmarkSpecVersion: string;
   promptPackVersion: string;
   runtimeVersion: string;    // Ollama version (e.g. "0.5.12")
-  runtimeBackend?: string;   // "ollama" | "lm-studio" | "mlx" | "llamacpp" | "vllm"
+  runtimeBackend?: string;   // "ollama" | "lm-studio" | "mlx" | "llama-cpp" | "vllm"
   modelFormat?: string;      // exact runtime-reported format, for example: gguf, mlx, safetensors, onnx, ggml
   benchmarkProfile?: BenchmarkProfileMetadata;
   rawLogHash: string;        // SHA-256 hex digest of the serialised result (excl. this field)
