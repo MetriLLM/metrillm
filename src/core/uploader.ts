@@ -77,6 +77,7 @@ export interface UploadResult {
 
 export interface UploadBenchOptions {
   submitterEmail?: string;
+  confirmPublic?: boolean;
 }
 
 function resolveUploadedMemoryPercent(result: BenchResult): number | null {
@@ -104,12 +105,24 @@ function matchesReweightedResult(stored: BenchResult, retry: BenchResult): boole
   return isDeepStrictEqual(stored, { ...retry, fitness: { ...retry.fitness, globalScore: score, verdict } });
 }
 
+export function hasModelPath(model: string): boolean {
+  return /[\\/]/.test(model);
+}
+
 export async function uploadBenchResult(
   result: BenchResult,
   options: UploadBenchOptions = {}
 ): Promise<UploadResult> {
-  if (parseRuntimeBackend(result.metadata.runtimeBackend) === "llama-cpp") {
-    throw new Error("llama.cpp benchmarks are local only while score comparability is being evaluated.");
+  const isLlamaCpp = parseRuntimeBackend(result.metadata.runtimeBackend) === "llama-cpp";
+  if (isLlamaCpp && options.confirmPublic !== true) {
+    throw new Error("Public sharing of llama.cpp results requires confirmPublic: true.");
+  }
+  if (isLlamaCpp && hasModelPath(result.model)) {
+    throw new Error("Set a public model name without a path using llama-server --alias before benchmarking.");
+  }
+  if (isLlamaCpp) {
+    if (!result.quality) throw new Error("Run a full benchmark before sharing a llama.cpp result.");
+    result = { ...result, metadata: { ...result.metadata, runtimeBackend: "llama-cpp" } };
   }
   const config = resolveUploaderConfig();
   assertUploaderConfig(config);
@@ -126,7 +139,7 @@ export async function uploadBenchResult(
     memory_percent: resolveUploadedMemoryPercent(result),
     thinking_tokens_estimate: result.performance.thinkingTokensEstimate ?? null,
     verdict: result.fitness.verdict,
-    global_score: result.fitness.globalScore,
+    global_score: isLlamaCpp ? null : result.fitness.globalScore,
     hardware_fit_score: result.fitness.hardwareFitScore,
     quality_score: result.fitness.qualityScore?.total ?? null,
     cpu: result.hardware.cpu,
@@ -139,7 +152,7 @@ export async function uploadBenchResult(
     power_mode: result.hardware.powerMode ?? null,
     benchmark_spec_version: result.metadata.benchmarkSpecVersion,
     runtime_version: result.metadata.runtimeVersion,
-    runtime_backend: result.metadata.runtimeBackend ?? "ollama",
+    runtime_backend: isLlamaCpp ? "llama-cpp" : result.metadata.runtimeBackend ?? "ollama",
     model_format: resolveUploadedModelFormat(result),
     raw_log_hash: result.metadata.rawLogHash,
     result: result,
@@ -195,7 +208,7 @@ export async function uploadBenchResult(
 
   const rank = await getRank(
     supabase,
-    result.fitness.globalScore,
+    row.global_score,
     result.hardware.cpu
   );
   return { id, url, ...rank, ...status };

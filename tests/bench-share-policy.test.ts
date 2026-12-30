@@ -29,6 +29,8 @@ const {
   promptShareMock,
   openUrlMock,
   warnMsgMock,
+  successMsgMock,
+  spinnerSucceedMock,
   setTimeoutUnrefMock,
 } = vi.hoisted(() => ({
   listModelsMock: vi.fn(),
@@ -52,6 +54,8 @@ const {
   promptShareMock: vi.fn(),
   openUrlMock: vi.fn(),
   warnMsgMock: vi.fn(),
+  successMsgMock: vi.fn(),
+  spinnerSucceedMock: vi.fn(),
   setTimeoutUnrefMock: vi.fn(),
 }));
 
@@ -126,19 +130,20 @@ vi.mock("../src/ui/progress.js", () => ({
   infoMsg: vi.fn(),
   createSpinner: () => ({
     start: vi.fn(),
-    succeed: vi.fn(),
+    succeed: spinnerSucceedMock,
     fail: vi.fn(),
     isSpinning: false,
     text: "",
   }),
-  successMsg: vi.fn(),
+  successMsg: successMsgMock,
 }));
 
 vi.mock("../src/core/store.js", () => ({
   saveResult: saveResultMock,
 }));
 
-vi.mock("../src/core/uploader.js", () => ({
+vi.mock("../src/core/uploader.js", async (original) => ({
+  ...await original<typeof import("../src/core/uploader.js")>(),
   uploadBenchResult: uploadBenchResultMock,
 }));
 
@@ -248,14 +253,25 @@ describe("bench share policy", () => {
     promptShareMock.mockResolvedValue("share");
   });
 
-  it("keeps llama.cpp runs off both telemetry and the leaderboard even with --share", async () => {
-    const { trackBenchStarted, trackBenchCompleted } = await import("../src/core/telemetry.js");
+  it("keeps llama.cpp runs local unless --share is passed", async () => {
+    getRuntimeNameMock.mockReturnValue("llama-cpp");
+    await benchCommand({ model: "test-model", setExitCode: false });
+    expect(saveResultMock).toHaveBeenCalled();
+    expect(promptShareMock).not.toHaveBeenCalled();
+    expect(uploadBenchResultMock).not.toHaveBeenCalled();
+  });
+
+  it("shows a public URL for --share without ranks or llama.cpp telemetry", async () => {
+    const telemetry = await import("../src/core/telemetry.js");
     getRuntimeNameMock.mockReturnValue("llama-cpp");
     await benchCommand({ model: "test-model", share: true, setExitCode: false });
-    expect(saveResultMock).toHaveBeenCalled();
-    expect(uploadBenchResultMock).not.toHaveBeenCalled();
-    expect(trackBenchStarted).not.toHaveBeenCalled();
-    expect(trackBenchCompleted).not.toHaveBeenCalled();
+    expect(uploadBenchResultMock).toHaveBeenCalledWith(saveResultMock.mock.calls[0][0], { confirmPublic: true });
+    expect(spinnerSucceedMock).toHaveBeenCalledWith("Shared! https://example.test/result/id-1");
+    expect(successMsgMock).not.toHaveBeenCalledWith(expect.stringMatching(/% globally|% on /));
+    expect(telemetry.showTelemetryNotice).not.toHaveBeenCalled();
+    expect(telemetry.trackBenchStarted).not.toHaveBeenCalled();
+    expect(telemetry.trackBenchCompleted).not.toHaveBeenCalled();
+    expect(telemetry.trackBenchShared).not.toHaveBeenCalled();
   });
 
   it("rejects a stale llama.cpp alias before scoring the loaded model", async () => {

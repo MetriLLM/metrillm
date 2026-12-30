@@ -57,8 +57,9 @@ can forward requests to another machine and does not establish hardware provenan
   version. For thinking benchmarks, configure the model and server to enable
   thinking and run with `--thinking`.
 - llama-server controls keep-alive. MetriLLM can request unloading in router mode.
-- You can save and export results locally. Public sharing is disabled until
-  benchmark comparability is established.
+- Use `--share` on a full interactive run to publish an unranked result.
+  JSON mode keeps results local. Scores stay out of public rankings because
+  server memory and context settings can differ between runtimes.
 
 ## Model Formats
 
@@ -138,3 +139,13 @@ These are populated from `RunMetadata.runtimeBackend` and `RunMetadata.modelForm
 7. **Update types** — Add backend name to `RunMetadata.runtimeBackend` JSDoc union
 
 8. **Update companion site** — Mirror type changes in `metrillm-web`
+
+### Database requirements for unranked runs
+
+If your self-hosted database uses the March integer version of `get_rank`, apply
+[the rank correction](self-hosted-rank.sql) so unranked runs don't affect either
+percentile. The hosted database already filters missing scores. Its
+[history migration](hosted-history.sql) targets the June policies and Supabase
+Auth. Do not replay it against the March schema. Require a null global score
+for llama.cpp uploads. Accept null memory only for an explicitly unavailable
+measurement. Give llama-server a public name with `--alias` before sharing.

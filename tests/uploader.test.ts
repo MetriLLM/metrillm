@@ -297,12 +297,56 @@ describe("uploadBenchResult", () => {
     await expect(uploadBenchResult(sampleResult())).rejects.toThrow("different result");
   });
 
-  it("keeps llama.cpp results local before any network request", async () => {
+  it("requires explicit consent before uploading llama.cpp results", async () => {
     const { uploadBenchResult } = await import("../src/core/uploader.js");
     const result = sampleResult();
     result.metadata.runtimeBackend = "llama-cpp";
-    await expect(uploadBenchResult(result)).rejects.toThrow("local only");
+    await expect(uploadBenchResult(result)).rejects.toThrow("confirmPublic");
+    await expect(uploadBenchResult(result, { confirmPublic: true })).rejects.toThrow("full benchmark");
     expect(createClientMock).not.toHaveBeenCalled();
+  });
+
+  it("protects the local model path even if sharing was confirmed", async () => {
+    const { uploadBenchResult } = await import("../src/core/uploader.js");
+    const result = sampleResult();
+    result.metadata.runtimeBackend = "llama-cpp";
+    for (const model of ["/home/user/model.gguf", "C:\\Users\\user\\model.gguf"]) {
+      await expect(uploadBenchResult({ ...result, model }, { confirmPublic: true })).rejects.toThrow("--alias");
+    }
+    expect(createClientMock).not.toHaveBeenCalled();
+  });
+
+  it("publishes llama.cpp as unranked and returns the original URL on retry", async () => {
+    const { uploadBenchResult } = await import("../src/core/uploader.js");
+    const result = sampleResult();
+    result.metadata.runtimeBackend = "llama-cpp";
+    const category = { score: 100, correct: 1, total: 1, details: [] };
+    result.quality = { reasoning: category, math: category, coding: category,
+      instructionFollowing: category, structuredOutput: category, multilingual: category };
+    result.fitness.globalScore = 74;
+    singleMock.mockResolvedValueOnce({ data: { id: "llama-run" }, error: null });
+    singleMock.mockResolvedValueOnce({ data: null, error: { code: "23505" } });
+    lookupMock.mockResolvedValueOnce({ data: { id: "llama-run", result: { ...result, metadata: { ...result.metadata } } }, error: null });
+
+    result.metadata.runtimeBackend = "llamacpp";
+    const uploaded = await uploadBenchResult(result, { confirmPublic: true });
+    const retry = await uploadBenchResult(result, { confirmPublic: true });
+
+    expect(fromMock).toHaveBeenCalledWith("benchmarks");
+    expect(insertMock).toHaveBeenCalledWith(expect.objectContaining({
+      runtime_backend: "llama-cpp",
+      global_score: null,
+      result: expect.objectContaining({ fitness: expect.objectContaining({ globalScore: 74 }) }),
+    }));
+    expect(uploaded).toEqual({
+      id: "llama-run",
+      url: "https://metrillm.dev/result/llama-run",
+      rankGlobalPct: null,
+      rankCpuPct: null,
+      totalCount: 0,
+    });
+    expect(retry).toEqual({ ...uploaded, alreadyShared: true });
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 
   it("computes percentile ranks when score and counts are available", async () => {

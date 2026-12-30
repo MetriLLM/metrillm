@@ -30,7 +30,7 @@ metrillm bench
 - **Quality evaluation**: reasoning, coding, math, instruction following, structured output, multilingual (190 questions, 6 categories)
 - **Global score** (0-100): 30% hardware fit + 70% quality
 - **Verdict**: EXCELLENT / GOOD / MARGINAL / NOT RECOMMENDED
-- **One-click share**: `--share` uploads your result and gives you a public URL + leaderboard rank
+- **One-click share**: `--share` publishes your result and gives you a public URL. Ranked results also get a leaderboard percentile.
 
 ## Real Benchmark Results
 
@@ -53,7 +53,7 @@ metrillm bench
 
 ## Sharing and retries
 
-Sharing publishes the benchmark. If a response is lost, retry the same saved file with MCP’s `share_result`. A matching run returns its original public link. Changing the nickname on a retry does not change attribution. A different result with the same identifier is rejected. An optional contact update can fail independently of the public result.
+Sharing publishes the benchmark. If a response is lost, retry the same saved file with MCP’s `share_result`. For llama.cpp results, include `confirmPublic: true`. A matching run returns its original public link. Changing the nickname on a retry does not change attribution. A different result with the same identifier is rejected. An optional contact update can fail independently of the public result.
 
 Self-hosted deployments need the [optional contact RPC](docs/self-hosted-contact.sql) to register a contact. It requires the existing benchmark_leads table with a unique email_hash and the anon role. Install it when missing. Before replacing the June implementation, back up and compare the function definition and grants. Anonymous retries leave the existing contact unchanged. Revoke anonymous execution if you need to suspend registrations. To undo a new installation, drop only the added function with signature `public.upsert_benchmark_lead(text, text, text)`. Benchmark uploads do not depend on contact storage.
 
@@ -93,7 +93,7 @@ metrillm bench --backend lm-studio --model qwen3-8b
 # Benchmark all installed models
 metrillm bench --all
 
-# Share your result (upload + public URL + leaderboard rank)
+# Publish your result and print its URL
 metrillm bench --share
 
 # CI/non-interactive mode
@@ -138,7 +138,7 @@ Alternatively, use `npx metrillm@latest` which bypasses the issue entirely.
 | LM Studio | `--backend lm-studio` | `http://127.0.0.1:1234` | `LM_STUDIO_BASE_URL` (optional), `LM_STUDIO_API_KEY` (optional) |
 | llama.cpp | `--backend llama-cpp` | `http://127.0.0.1:8080` | `LLAMA_CPP_BASE_URL` (optional), `LLAMA_CPP_API_KEY` (optional) |
 
-See [llama.cpp setup and available metrics](docs/multi-backend.md#llamacpp). Results from this backend are for local use.
+See [llama.cpp setup and available metrics](docs/multi-backend.md#llamacpp). Results stay local by default. To publish a full benchmark, run `metrillm bench --backend llama-cpp --share`. The public result has its own URL and is unranked. With `--json`, the CLI only saves and prints the result.
 
 Shared runtime env:
 - `METRILLM_STREAM_STALL_TIMEOUT_MS` (optional): stream watchdog for all backends, default `30000`, `0` disables it
@@ -184,7 +184,7 @@ Hardware is auto-detected and scoring adapts to your tier (Entry/Balanced/High-E
 
 ## Share Your Results
 
-Every benchmark you share enriches the [public leaderboard](https://metrillm.dev). No account needed — pick the method that fits your workflow:
+You can publish benchmarks without an account.
 
 | Method | Command / Action | Best for |
 |--------|-----------------|----------|
@@ -192,11 +192,7 @@ Every benchmark you share enriches the [public leaderboard](https://metrillm.dev
 | **MCP** | Call `share_result` tool | AI coding assistants |
 | **Plugin** | `/benchmark` skill with share option | Claude Code / Cursor |
 
-All methods produce the same result:
-- A **public URL** for your benchmark
-- Your **rank**: "Top X% globally, Top Y% on [your CPU]"
-- A **share card** for social media
-- A **challenge link** to send to friends
+Sharing gives you a public URL, a share card, and a challenge link. Ranked results also have global and CPU percentiles. llama.cpp results require `--share` in the CLI or `confirmPublic: true` in MCP and are always unranked.
 
 [Compare your results on the leaderboard &rarr;](https://metrillm.dev)
 
@@ -217,7 +213,7 @@ claude mcp add metrillm -- npx metrillm-mcp@latest
 | `list_models` | List locally available LLM models |
 | `run_benchmark` | Run full benchmark (performance + quality) on a model |
 | `get_results` | Retrieve previous benchmark results |
-| `share_result` | Upload a result to the public leaderboard |
+| `share_result` | Publish a saved benchmark and return its URL |
 
 [Full MCP documentation &rarr;](mcp/README.md)
 

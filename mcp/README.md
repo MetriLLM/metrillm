@@ -47,7 +47,7 @@ Add to your editor's MCP configuration:
 - Node.js >= 20
 - One local runtime available:
   - [Ollama](https://ollama.com) (`ollama serve`)
-  - llama.cpp (local HTTP server on 127.0.0.1 or [::1], local results only)
+  - llama.cpp (local HTTP server on 127.0.0.1 or [::1])
   - [LM Studio](https://lmstudio.ai/) (Local Server enabled)
 - At least one model available on the selected runtime
 
@@ -109,11 +109,12 @@ Retrieve previous benchmark results stored locally.
 
 ### `share_result`
 
-Upload a result to the public MetriLLM leaderboard.
+Publish a saved benchmark after the user agrees to share it. The tool returns its public URL. llama.cpp results are unranked.
 
 | Param | Type | Description |
 |---|---|---|
-| `resultFile` | `string` | Absolute path to the result JSON file |
+| `resultFile` | `string` | Absolute path to the result JSON file inside `~/.metrillm/results/` |
+| `confirmPublic` | `boolean` | For llama.cpp results, set to `true` after the user agrees to publish this result |
 
 Uses official MetriLLM upload defaults out of the box.
 
@@ -143,10 +144,10 @@ No code duplication — the MCP server imports CLI modules directly.
 | Ollama | Supported |
 | LM Studio | Supported |
 | MLX | Planned |
-| llama.cpp | Local only |
+| llama.cpp | Supported |
 | vLLM | Planned |
 
-Listing, benchmarking and history tools accept `runtime`. Sharing reads the backend from a saved JSON file and rejects llama.cpp results.
+Listing, benchmarking and history tools accept `runtime`. Sharing reads the backend from the saved result.
 
 ## License
 

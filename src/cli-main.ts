@@ -165,7 +165,7 @@ program
     "Abort any runtime stream if no chunk is received for <ms> (default: 30000, 0 disables)"
   )
   .option("--perf-strict", "Fail immediately if any performance prompt fails")
-  .option("--share", "Share results on the public leaderboard (skip confirmation)")
+  .option("--share", "Publish results and print a public URL (llama.cpp results are unranked)")
   .option("--no-share", "Skip the share prompt entirely")
   .option("--keep-alive <duration>", "Runtime keep_alive value (seconds or duration string, e.g. 2m)")
   .option("--unload-after-bench", "Unload model(s) after benchmark completion")

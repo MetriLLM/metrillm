@@ -9,7 +9,7 @@ MetriLLM is an open-source CLI tool that benchmarks local LLM models running on 
 - **License**: Apache 2.0
 - **Language**: TypeScript (ESM, Node 20+)
 - **Runtimes**: Ollama (`src/core/ollama-client.ts`), LM Studio (`src/core/lm-studio-client.ts`), llama.cpp (`src/core/llama-cpp-client.ts`), abstracted via `src/core/runtime.ts`
-- **llama.cpp results**: saved locally and excluded from public uploads. See [runtime setup and metric limits](docs/multi-backend.md#llamacpp).
+- **llama.cpp results**: saved locally by default. Explicit sharing publishes an unranked result. See [runtime setup and metric limits](docs/multi-backend.md#llamacpp).
 - **Companion repo**: `MetriLLM/metrillm-web` (private) — leaderboard website at `metrillm.dev`
 
 ## Project Structure

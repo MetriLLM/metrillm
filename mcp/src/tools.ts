@@ -51,7 +51,8 @@ export const getResultsSchema = z.object({
 export const shareResultSchema = z.object({
   resultFile: z
     .string()
-    .describe("Absolute path to a benchmark result JSON file (from ~/.metrillm/results/). Must be inside ~/.metrillm/results/."),
+    .describe("Absolute path to a benchmark result JSON file inside ~/.metrillm/results/."),
+  confirmPublic: z.boolean().optional().describe("Required for llama.cpp. Set to true only after the user agrees to publish this result."),
 });
 
 // ── Tool definitions for MCP registration ──
@@ -82,7 +83,7 @@ export const toolDefinitions = [
   {
     name: "share_result",
     description:
-      "Share an Ollama or LM Studio result publicly only with explicit user consent. llama.cpp stays local. " +
+      "Publish a benchmark result only with explicit user consent. For llama.cpp, set confirmPublic to true after consent. The result is unranked. " +
       "Uses official upload defaults; METRILLM_* environment variables can override for self-hosted deployments. " +
       "The resultFile must be an absolute path to a JSON file in ~/.metrillm/results/.",
     inputSchema: shareResultSchema,
@@ -269,7 +270,7 @@ export async function handleShareResult(
     await handle.close();
   }
 
-  const uploaded = await uploadBenchResult(result);
+  const uploaded = await uploadBenchResult(result, { confirmPublic: args.confirmPublic });
 
   return JSON.stringify({
     success: true,

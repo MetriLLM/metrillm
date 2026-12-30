@@ -121,6 +121,35 @@ describe("store", () => {
     await expect(handleShareResult({ resultFile: link })).rejects.toThrow("regular file");
   });
 
+  it("shares a saved llama.cpp result through MCP only with explicit consent", async () => {
+    const store = await import("../src/core/store.js");
+    const result = sampleResult();
+    result.metadata.runtimeBackend = "llama-cpp";
+    const category = { score: 100, correct: 1, total: 1, details: [] };
+    result.quality = { reasoning: category, math: category, coding: category,
+      instructionFollowing: category, structuredOutput: category, multilingual: category };
+    result.fitness.globalScore = 74;
+    const resultFile = await store.saveResult(result);
+    const { handleShareResult, shareResultSchema } = await import("../mcp/src/tools.js");
+    const fetchMock = vi.fn(async () => Response.json({ id: "llama-run" }, { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await expect(handleShareResult(shareResultSchema.parse({ resultFile }))).rejects.toThrow("confirmPublic");
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      const output = await handleShareResult(shareResultSchema.parse({ resultFile, confirmPublic: true }));
+      expect(JSON.parse(output)).toMatchObject({
+        id: "llama-run",
+        url: expect.stringMatching(/\/result\/llama-run$/),
+        rankGlobalPct: null,
+        rankCpuPct: null,
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("saves and loads benchmark results", async () => {
     const store = await import("../src/core/store.js");
     const first = sampleResult("qwen2.5:7b");
