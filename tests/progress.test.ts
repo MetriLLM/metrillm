@@ -35,16 +35,21 @@ describe("progress helpers", () => {
     expect(spinner.text).toContain("Loading");
   });
 
+  it("keeps per-prompt progress off the JSON output stream", () => {
+    const diagnostics = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    subStep("Prompt 1");
+    expect(output).toHaveLength(0);
+    expect(diagnostics).toHaveBeenCalledWith(expect.stringContaining("Prompt 1"));
+  });
+
   it("prints all message variants", () => {
     stepHeader("Benchmark");
-    subStep("sub");
     successMsg("ok");
     warnMsg("careful");
     errorMsg("failed");
 
     const joined = output.join("\n");
     expect(joined).toContain("Benchmark");
-    expect(joined).toContain("sub");
     expect(joined).toContain("ok");
     expect(joined).toContain("careful");
     expect(joined).toContain("failed");

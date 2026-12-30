@@ -135,7 +135,7 @@ export function stepHeader(text: string): void {
 }
 
 export function subStep(text: string): void {
-  console.log(chalk.dim(`  ${text}`));
+  process.stderr.write(chalk.dim(`  ${text}\n`));
 }
 
 export function successMsg(text: string): void {

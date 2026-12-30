@@ -3,7 +3,6 @@ import type { AbortableAsyncIterator, GenerateRequest, GenerateResponse } from "
 import type { OllamaModel, OllamaRunningModel } from "../types.js";
 import { withTimeout } from "../utils.js";
 
-const client = new Ollama();
 const DEFAULT_OLLAMA_HOST = "http://127.0.0.1:11434";
 const OLLAMA_INIT_TIMEOUT_MS = 120_000;
 const DEFAULT_STREAM_STALL_TIMEOUT_MS = 30_000;
@@ -19,6 +18,8 @@ function getOllamaBaseUrl(): string {
     return DEFAULT_OLLAMA_HOST;
   }
 }
+
+const client = new Ollama({ host: getOllamaBaseUrl() });
 
 export async function getOllamaVersion(): Promise<string> {
   const controller = new AbortController();
