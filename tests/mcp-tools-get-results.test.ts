@@ -5,6 +5,7 @@
  * Why it matters:
  * - Mixed-runtime result directories must not leak rows from another backend.
  */
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -71,9 +72,9 @@ describe("mcp get_results runtime filtering", () => {
   it("returns only rows matching the selected runtime, with legacy fallback to ollama", async () => {
     readdirMock.mockResolvedValue(["ollama.json", "lm.json", "legacy.json"]);
     readFileMock.mockImplementation(async (path: string) => {
-      if (path.endsWith("/ollama.json")) return makeResult({ model: "llama3.2:3b", runtimeBackend: "ollama" });
-      if (path.endsWith("/lm.json")) return makeResult({ model: "qwen3-8b", runtimeBackend: "lm-studio" });
-      if (path.endsWith("/legacy.json")) return makeResult({ model: "legacy-ollama" });
+      if (path === join("/mock-home", ".metrillm", "results", "ollama.json")) return makeResult({ model: "llama3.2:3b", runtimeBackend: "ollama" });
+      if (path === join("/mock-home", ".metrillm", "results", "lm.json")) return makeResult({ model: "qwen3-8b", runtimeBackend: "lm-studio" });
+      if (path === join("/mock-home", ".metrillm", "results", "legacy.json")) return makeResult({ model: "legacy-ollama" });
       throw new Error("unexpected path");
     });
 
@@ -93,9 +94,9 @@ describe("mcp get_results runtime filtering", () => {
   it("returns only llama.cpp rows when the llama-cpp runtime is selected", async () => {
     readdirMock.mockResolvedValue(["ollama.json", "lm.json", "llamacpp.json"]);
     readFileMock.mockImplementation(async (path: string) => {
-      if (path.endsWith("/ollama.json")) return makeResult({ model: "llama3.2:3b", runtimeBackend: "ollama" });
-      if (path.endsWith("/lm.json")) return makeResult({ model: "qwen3-8b", runtimeBackend: "lm-studio" });
-      if (path.endsWith("/llamacpp.json")) return makeResult({ model: "Qwen3-8B-Q4_K_M.gguf", runtimeBackend: "llama-cpp" });
+      if (path === join("/mock-home", ".metrillm", "results", "ollama.json")) return makeResult({ model: "llama3.2:3b", runtimeBackend: "ollama" });
+      if (path === join("/mock-home", ".metrillm", "results", "lm.json")) return makeResult({ model: "qwen3-8b", runtimeBackend: "lm-studio" });
+      if (path === join("/mock-home", ".metrillm", "results", "llamacpp.json")) return makeResult({ model: "Qwen3-8B-Q4_K_M.gguf", runtimeBackend: "llama-cpp" });
       throw new Error("unexpected path");
     });
 

@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stat, chmod, symlink, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { BenchResult } from "../src/types.js";
 
 let fakeHome = "";
@@ -129,8 +129,8 @@ describe("store", () => {
     const firstPath = await store.saveResult(first);
     const secondPath = await store.saveResult(second);
 
-    expect(firstPath).toContain(".metrillm/results");
-    expect(secondPath).toContain(".metrillm/results");
+    expect(dirname(firstPath)).toBe(join(fakeHome, ".metrillm", "results"));
+    expect(dirname(secondPath)).toBe(join(fakeHome, ".metrillm", "results"));
 
     const loaded = await store.loadResults();
     expect(loaded).toHaveLength(2);

@@ -7,6 +7,7 @@
  * - The banner and update prompt both depend on the current CLI version.
  * - A broken update check leaves users stuck on stale releases without any warning.
  */
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const readFileMock = vi.hoisted(() => vi.fn());
@@ -52,10 +53,11 @@ describe("app metadata", () => {
   });
 
   it("finds package.json when running from the bundled dist entrypoint", async () => {
-    process.argv[1] = "/tmp/metrillm/dist/index.mjs";
+    const manifest = resolve("fixture", "package.json");
+    process.argv[1] = resolve("fixture", "dist", "index.mjs");
     realpathSyncMock.mockImplementation((value: string) => value);
     readFileMock.mockImplementation((path: string) => {
-      if (path === "/tmp/metrillm/package.json") {
+      if (path === manifest) {
         return JSON.stringify({ version: "0.2.2" });
       }
       throw new Error(`ENOENT: ${path}`);
@@ -64,7 +66,7 @@ describe("app metadata", () => {
     const { getCliVersion } = await import("../src/core/app-meta.js");
 
     expect(getCliVersion()).toBe("0.2.2");
-    expect(readFileMock).toHaveBeenCalledWith("/tmp/metrillm/package.json", "utf8");
+    expect(readFileMock).toHaveBeenCalledWith(manifest, "utf8");
   });
 
   it("detects a Homebrew install from the resolved executable path", async () => {
