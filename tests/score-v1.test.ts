@@ -18,7 +18,8 @@ describe("v1 observation window", () => {
     }
     expect(scoreAttempt(limits, { outcome: "timeout", elapsedMs: 45_000 }).credit).toBe(0);
     expect(() => scoreAttempt(limits, { outcome: "timeout", elapsedMs: 10 })).toThrow();
-    expect(scoreAttempt(limits, { outcome: "unknown", elapsedMs: 10 }).credit).toBeNull();
+    expect(scoreAttempt(limits, { outcome: "unknown" }).credit).toBeNull();
+    expect(() => scoreAttempt(limits, { outcome: "correct" })).toThrow();
     expect(() => scoreAttempt(limits, { outcome: "correct", elapsedMs: -1 })).toThrow();
     expect(() => scoreAttempt({ ...limits, deadlineMs: 45_000 }, { outcome: "correct", elapsedMs: 0 })).toThrow();
   });
@@ -84,6 +85,20 @@ describe("offline campaign contract", () => {
     expect(scoreCampaign(preliminary, fixture(preliminary))).toEqual({ status: "diagnostic", utility: 0.5, points: null });
   });
 
+  it("honors suspension even when the withdrawn reference cannot be validated", () => {
+    const invalid = { ...plan, reference: { tripletKey: digest, utility: 0 } };
+    expect(scoreCampaign(invalid, [], { suspended: true }).status).toBe("suspended");
+    expect(scoreCampaign(invalid, [], { withdrawn: ["b"] }).status).toBe("suspended");
+  });
+
+  it("limits both floating-point weight drift and the range of the point scale", () => {
+    const rounded = { ...plan, weights: { ...plan.weights, code: 0.2000000000000002 } };
+    const rows = fixture(rounded);
+    for (const row of rows) row.result.elapsedMs = 0;
+    expect(scoreCampaign(rounded, rows)).toMatchObject({ utility: 1, points: 2500 });
+    expect(() => campaignKey({ ...plan, reference: { tripletKey: digest, utility: 2 ** -43 } })).toThrow();
+  });
+
   it("normalizes once, weighs usages independently of task count and retains failed observations", () => {
     const rows = fixture();
     expect(scoreCampaign(plan, rows)).toEqual({ status: "provisional", utility: 0.5, points: 1250 });
@@ -140,7 +155,7 @@ describe("offline campaign contract", () => {
     const controls = { retries: [{ host: "a", incident: "case-1" }] };
     expect(() => scoreCampaign(plan, [...first, ...second])).toThrow(/Unregistered/);
     expect(() => scoreCampaign(plan, [...first, ...second], controls)).toThrow(/without recorded/);
-    first[0].result.outcome = "collection-error";
+    first[0].result = { outcome: "collection-error" };
     expect(scoreCampaign(plan, first).points).toBeNull();
     expect(scoreCampaign(plan, [...first, second[0]], controls).points).toBeNull();
     expect(scoreCampaign(plan, [...first, ...second], controls).points).toBe(1250);

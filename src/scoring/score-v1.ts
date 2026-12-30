@@ -9,7 +9,7 @@ const budgets = z.strictObject({
 }).refine(({ comfortMs, deadlineMs, stopMs }) => comfortMs < deadlineMs && deadlineMs < stopMs);
 
 const observation = z.strictObject({
-  elapsedMs: z.number().nonnegative(),
+  elapsedMs: z.number().nonnegative().optional(),
   outcome: z.enum(["correct", "incorrect", "truncated", "failed", "timeout", "unknown", "collection-error"]),
 });
 
@@ -21,10 +21,10 @@ function evaluate(
   { comfortMs, deadlineMs, stopMs }: z.infer<typeof budgets>,
   { elapsedMs, outcome }: z.infer<typeof observation>,
 ): Credit {
-  if (elapsedMs > stopMs || (outcome === "timeout" && elapsedMs !== stopMs)) {
+  if (outcome === "unknown" || outcome === "collection-error") return { status: "incomplete", credit: null };
+  if (elapsedMs === undefined || elapsedMs > stopMs || (outcome === "timeout" && elapsedMs !== stopMs)) {
     throw new Error("Observation contradicts the technical stop");
   }
-  if (outcome === "unknown" || outcome === "collection-error") return { status: "incomplete", credit: null };
   if (outcome !== "correct") return { status: "failed", credit: 0 };
   if (elapsedMs > deadlineMs) return { status: "late", credit: 0 };
   return { status: "on-time", credit: comfortMs / (comfortMs + elapsedMs) };
@@ -67,6 +67,9 @@ export function tripletKey(input: unknown): string {
 
 const usage = z.enum(["documents", "tools", "code"]);
 const task = z.strictObject({ id, usage, limits: budgets });
+// Even a perfect run must fit the documented half-point precision budget.
+const relativeTolerance = 8 * Number.EPSILON;
+const minReference = 1000 * relativeTolerance / 1e-9;
 const manifest = z.strictObject({
   edition: z.literal("metrillm-score-1"),
   campaign: id,
@@ -79,7 +82,7 @@ const manifest = z.strictObject({
   repetitions: z.int().min(1).max(1_000),
   sessions: z.int().min(1).max(1_000),
   hosts: z.array(id).min(1).max(10_000).refine(distinct),
-  reference: z.strictObject({ tripletKey: digest, utility: z.number().positive().max(1).refine((u) => 1000 / u <= Number.MAX_SAFE_INTEGER) }).nullable(),
+  reference: z.strictObject({ tripletKey: digest, utility: z.number().min(minReference).max(1) }).nullable(),
 }).refine((schema) =>
   distinct(schema.tasks.map((t) => t.id)) &&
   new Set(schema.tasks.map((t) => t.usage)).size === usage.options.length &&
@@ -134,10 +137,10 @@ function median(values: number[]): number {
 export function scoreCampaign(
   input: unknown, records: unknown, decisions: z.input<typeof controls> = {},
 ): CampaignResult {
-  const plan = manifest.parse(input);
   const { retries, withdrawn, suspended } = controls.parse(decisions);
   if (suspended || withdrawn.length) return { status: "suspended", points: null };
 
+  const plan = manifest.parse(input);
   const hosts = new Set(plan.hosts);
   const replay = new Set(retries.map((r) => r.host));
   if (replay.size !== retries.length || retries.some((r) => !hosts.has(r.host))) {
@@ -174,6 +177,7 @@ export function scoreCampaign(
   }
 
   if ([...replay].some((host) => !faults.has(host))) throw new Error("Retry without recorded collection fault");
+  const totalWeight = usage.options.reduce((sum, u) => sum + plan.weights[u], 0);
   const contributions: number[] = [];
   for (const credits of active.values()) {
     if (credits.size !== perSeries) return { status: "incomplete", points: null };
@@ -184,16 +188,16 @@ export function scoreCampaign(
         const start = session * perSession + index * plan.repetitions;
         byUsage[item.usage].push(mean(Array.from({ length: plan.repetitions }, (_, i) => credits.get(start + i)!)));
       });
-      return usage.options.reduce((sum, u) => sum + plan.weights[u] * mean(byUsage[u]), 0);
+      return usage.options.reduce((sum, u) => sum + plan.weights[u] * mean(byUsage[u]), 0) / totalWeight;
     });
     contributions.push(mean(sessions));
   }
-  const utility = median(contributions);
+  const utility = Math.min(1, median(contributions));
   if (!plan.reference) return { status: "diagnostic", utility, points: null };
   const scaled = 1000 * utility / plan.reference.utility;
   // A representable half can drift a few ulps below the boundary across the nested means.
   const half = Math.floor(scaled) + 0.5;
-  const tolerance = Math.min(1e-9, 8 * Number.EPSILON * scaled);
+  const tolerance = relativeTolerance * scaled;
   const points = Math.round(Math.abs(scaled - half) <= tolerance ? half : scaled);
   if (!Number.isSafeInteger(points)) throw new Error("Invalid point scale");
   return { status: "provisional", utility, points };
