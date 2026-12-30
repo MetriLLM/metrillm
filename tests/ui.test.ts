@@ -1,7 +1,7 @@
 /**
  * Test intent:
  * - Ensure UI rendering functions print expected sections without throwing.
- * - Verify key user-facing text like banner metadata and verdict labels.
+ * - Verify key user-facing text like historical scores and measurement warnings.
  *
  * Why it matters:
  * - CLI UX is the primary interface; broken rendering harms usability.
@@ -170,7 +170,7 @@ describe("printQualityTable", () => {
     const quality: QualityMetrics = {
       reasoning: { score: 80, correct: 20, total: 25, details: [] },
       math: { score: 70, correct: 17, total: 25, details: [] },
-      coding: { score: 60, correct: 9, total: 15, details: [] },
+      coding: { score: 79, correct: 9, total: 15, details: [] },
       instructionFollowing: { score: 75, correct: 15, total: 20, details: [] },
       structuredOutput: { score: 65, correct: 10, total: 15, details: [] },
       multilingual: { score: 55, correct: 11, total: 20, details: [] },
@@ -179,7 +179,8 @@ describe("printQualityTable", () => {
     const joined = output.join("\n");
     expect(joined).toContain("Reasoning");
     expect(joined).toContain("Math");
-    expect(joined).toContain("Coding");
+    expect(joined).toMatch(/Coding.*60%.*9\/15/);
+    expect(joined).not.toContain("79%");
     expect(joined).toContain("Instruction Following");
     expect(joined).toContain("Structured Output");
     expect(joined).toContain("Multilingual");
@@ -241,7 +242,7 @@ describe("printQualityTable", () => {
 });
 
 describe("printVerdict", () => {
-  it("prints verdict with 3 sections", async () => {
+  it("preserves historical scores without presenting them as recommendations", async () => {
     const { printVerdict } = await import("../src/ui/verdict.js");
     const fitness: FitnessResult = {
       verdict: "EXCELLENT",
@@ -269,8 +270,11 @@ describe("printVerdict", () => {
     };
     expect(() => printVerdict("test-model", fitness)).not.toThrow();
     const joined = output.join("\n");
-    expect(joined).toContain("VERDICT for");
-    expect(joined).toContain("EXCELLENT");
+    expect(joined).toContain("Historical");
+    expect(joined).toContain("R43");
+    expect(joined).toContain("92/100");
+    expect(joined).not.toContain(fitness.interpretation);
+    expect(joined).not.toContain("EXCELLENT");
     expect(joined).toContain("test-model");
     expect(joined).toContain("A) Hardware Fit");
     expect(joined).toContain("B) Task Quality");
@@ -300,11 +304,12 @@ describe("printVerdict", () => {
     };
     expect(() => printVerdict("slow-model", fitness)).not.toThrow();
     const joined = output.join("\n");
-    expect(joined).toContain("NOT RECOMMENDED");
+    expect(joined).not.toContain("NOT RECOMMENDED");
+    expect(joined).toContain("Global score unavailable");
     expect(joined).toContain("Token speed too low");
   });
 
-  it("keeps category score and level on one rendered line", async () => {
+  it("reports effective accuracy without a qualitative rating", async () => {
     const { printVerdict } = await import("../src/ui/verdict.js");
     const fitness: FitnessResult = {
       verdict: "GOOD",
@@ -336,7 +341,7 @@ describe("printVerdict", () => {
     const reasoningLine = output.find((line) => line.includes("Reasoning"));
     expect(reasoningLine).toBeDefined();
     expect(reasoningLine).toContain("32%");
-    expect(reasoningLine).toContain("Weak");
+    expect(reasoningLine).not.toContain("Weak");
   });
 });
 
@@ -413,6 +418,8 @@ describe("printSummaryTable", () => {
 
     const joined = output.join("\n");
     expect(joined).toContain("Global");
+    expect(joined).toContain("Historical");
+    expect(joined).not.toContain("EXCELLENT");
     expect(joined).toContain("HW Fit");
     expect(joined).toContain("Quality");
     expect(joined).toContain("Model RAM%");

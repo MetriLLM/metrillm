@@ -881,7 +881,7 @@ export async function runInteractiveMenu(opts: InteractiveMenuOptions = {}): Pro
       mainMenuOptions(updateInfo),
       {
         subtitle:
-          `Goal: estimate real-world fit. Backend: ${runtimeDisplayName}. Global verdict combines Hardware Fit + Task Quality; quality stays directional (dataset-based).`,
+          `Backend: ${runtimeDisplayName}. Historical scores combine hardware fit and task quality. Use for diagnostics only.`,
         allowEscape: false,
       }
     );
@@ -990,7 +990,7 @@ export async function runInteractiveMenu(opts: InteractiveMenuOptions = {}): Pro
           {
             label: "Full benchmark",
             value: "full",
-            hint: "Performance + Task Quality + Global verdict.",
+            hint: "Performance and task quality on the historical scale.",
           },
           {
             label: "Performance only",
@@ -1057,7 +1057,7 @@ export async function runInteractiveMenu(opts: InteractiveMenuOptions = {}): Pro
           {
             label: "Full benchmark on all models",
             value: "full",
-            hint: "Performance + quality tasks + global verdict; can take longer.",
+            hint: "Performance and quality tasks on the historical scale. Takes longer.",
           },
           {
             label: "Performance-only benchmark on all models",

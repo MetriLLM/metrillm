@@ -37,7 +37,7 @@ function isEnterKey(str: string, keyName?: string): boolean {
 
 function renderShareMenu(result: BenchResult, selectedIndex: number, lastRenderedLines = 0): number {
   const score = result.fitness.globalScore ?? result.fitness.hardwareFitScore;
-  const verdict = result.fitness.verdict;
+  const metric = result.fitness.globalScore === null ? "hardware fit" : "global";
   const tps = result.performance.tokensPerSecond.toFixed(1);
   const ram = `${result.hardware.totalMemoryGB.toFixed(0)} GB`;
 
@@ -48,7 +48,7 @@ function renderShareMenu(result: BenchResult, selectedIndex: number, lastRendere
   lines.push("");
   const checkMark = supportsUnicode ? "\u2713" : "ok";
   lines.push(chalk.bold.green(`  ${checkMark} Benchmark complete!`));
-  lines.push(chalk.dim(`    Score: ${score}/100 — ${verdict}`));
+  lines.push(chalk.dim(`    Historical ${metric}: ${score}/100 (see corpus erratum)`));
   lines.push(chalk.dim(`    ${result.model} @ ${tps} tok/s (${ram} RAM)`));
   lines.push("");
   lines.push(chalk.bold("  Share your result on the public leaderboard?"));

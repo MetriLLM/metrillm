@@ -115,6 +115,7 @@ function toCsv(results: BenchResult[]): string {
 function toMarkdown(results: BenchResult[]): string {
   const lines: string[] = [];
   lines.push("# MetriLLM Benchmark Results");
+  lines.push("", "> Historical /100 results. Verdicts and interpretations reflect the original scoring rules. Reasoning item 43 incorrectly credits Alice instead of Bob.");
   lines.push("");
   const allHaveGlobal = results.every((r) => r.fitness.globalScore !== null);
   lines.push(allHaveGlobal

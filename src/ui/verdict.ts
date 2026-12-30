@@ -1,7 +1,12 @@
 import chalk from "chalk";
 import type { FitnessResult } from "../types.js";
-import { scoreColor, type ColorFn } from "./score-color.js";
 import { stripAnsi, supportsUnicode } from "./terminal.js";
+
+type ColorFn = (text: string) => string;
+
+export const HISTORICAL_NOTICE =
+  "Historical /100 scores vary by host. Use for diagnostics only.\n" +
+  "Erratum 2026-12-30: reasoning R43 credits Alice instead of Bob.";
 
 const BOX_INNER = 60;
 
@@ -39,16 +44,6 @@ function progressBar(value: number, max: number, width = 26): string {
   return BAR_FILLED.repeat(filled) + BAR_EMPTY.repeat(empty);
 }
 
-function levelColor(level: string): ColorFn {
-  switch (level) {
-    case "Strong": return chalk.green;
-    case "Adequate": return chalk.yellow;
-    case "Weak": return chalk.hex("#FF8C00"); // orange
-    case "Poor": return chalk.red;
-    default: return chalk.dim;
-  }
-}
-
 const BOX_TL = supportsUnicode ? "\u250C" : "+";
 const BOX_TR = supportsUnicode ? "\u2510" : "+";
 const BOX_BL = supportsUnicode ? "\u2514" : "+";
@@ -84,9 +79,7 @@ function scoreRow(
   borderColor: ColorFn,
   max = 100
 ): void {
-  const color = scoreColor(score);
-  const meter = progressBar(score, max);
-  const content = `${label.padEnd(16)} ${color(`[${meter}] ${score.toFixed(0)}/${max}`)}`;
+  const content = `${label.padEnd(16)} [${progressBar(score, max)}] ${score.toFixed(0)}/${max}`;
   const visible = visibleLength(content);
   const pad = Math.max(0, BOX_INNER - visible);
   console.log(
@@ -94,39 +87,15 @@ function scoreRow(
   );
 }
 
-function verdictIcon(verdict: string): string {
-  if (supportsUnicode) {
-    switch (verdict) {
-      case "EXCELLENT": return "\u25A0";
-      case "GOOD": return "\u25CF";
-      case "MARGINAL": return "\u25B2";
-      default: return "\u2717";
-    }
-  }
-  switch (verdict) {
-    case "EXCELLENT": return "*";
-    case "GOOD": return "o";
-    case "MARGINAL": return "!";
-    default: return "x";
-  }
-}
-
-function verdictColor(verdict: string): ColorFn {
-  switch (verdict) {
-    case "EXCELLENT": return chalk.green.bold;
-    case "GOOD": return chalk.blue.bold;
-    case "MARGINAL": return chalk.yellow.bold;
-    default: return chalk.red.bold;
-  }
-}
-
 export function printVerdict(model: string, fitness: FitnessResult): void {
   console.log(chalk.bold("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"));
-  console.log(chalk.bold(`  VERDICT for ${model}`));
+  console.log(chalk.bold(`  Historical results for ${model}`));
   console.log(chalk.bold("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"));
 
+  console.log(chalk.yellow(HISTORICAL_NOTICE));
+
   const fitBorder = chalk.cyan;
-  const qualityBorder = chalk.green;
+  const qualityBorder = chalk.cyan;
   const globalBorder = chalk.magenta;
 
   // ── Section A: Hardware Fit ──
@@ -139,14 +108,6 @@ export function printVerdict(model: string, fitness: FitnessResult): void {
   sectionText(`Active profile: ${fitness.tuning.profile}`, fitBorder, chalk.white);
   sectionText(
     "Formula: Speed (/50) + TTFT (/20) + Memory (/30) = Hardware Fit (/100).",
-    fitBorder
-  );
-  sectionText(
-    `Targets speed (tok/s): Excellent >= ${fitness.tuning.speed.excellent}, Good >= ${fitness.tuning.speed.good}, Marginal >= ${fitness.tuning.speed.marginal}`,
-    fitBorder
-  );
-  sectionText(
-    `Targets TTFT (ms): Excellent <= ${fitness.tuning.ttft.excellentMs}, Good <= ${fitness.tuning.ttft.goodMs}, Marginal <= ${fitness.tuning.ttft.marginalMs}`,
     fitBorder
   );
   sectionText(
@@ -179,7 +140,7 @@ export function printVerdict(model: string, fitness: FitnessResult): void {
   sectionStart("B) Task Quality", qualityBorder);
   if (fitness.qualityScore && fitness.categoryLabels) {
     sectionText(
-      "Quality assessment based on 6 dimensions across diverse task types.",
+      "Weighted total. Category percentages count on-time passes.",
       qualityBorder,
       chalk.white
     );
@@ -188,12 +149,7 @@ export function printVerdict(model: string, fitness: FitnessResult): void {
     sectionText("", qualityBorder);
 
     for (const label of fitness.categoryLabels) {
-      const color = levelColor(label.level);
-      sectionText(
-        `  ${label.category.padEnd(24)} ${color(`${label.rawScore.toFixed(0)}%`.padEnd(6))} ${color(label.level)}`,
-        qualityBorder,
-        chalk.white
-      );
+      sectionText(`  ${label.category.padEnd(24)} ${label.rawScore.toFixed(0)}%`, qualityBorder, chalk.white);
     }
 
     // Time penalty summary
@@ -217,12 +173,6 @@ export function printVerdict(model: string, fitness: FitnessResult): void {
         chalk.yellow
       );
     }
-
-    sectionText("", qualityBorder);
-    sectionText(
-      "Based on an internal mixed-difficulty dataset; interpret as directional, not absolute.",
-      qualityBorder
-    );
   } else {
     sectionText("", qualityBorder);
     sectionText("Quality not computed (performance-only run).", qualityBorder);
@@ -245,11 +195,6 @@ export function printVerdict(model: string, fitness: FitnessResult): void {
     sectionText("Global score unavailable (performance-only run).", globalBorder);
   }
 
-  const vColor = verdictColor(fitness.verdict);
-  const icon = verdictIcon(fitness.verdict);
-  sectionText("", globalBorder);
-  sectionText(`Verdict: ${icon} ${fitness.verdict}`, globalBorder, vColor);
-  sectionText(`Interpretation: ${fitness.interpretation}`, globalBorder);
   sectionEnd(globalBorder);
 
   console.log(chalk.bold("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"));

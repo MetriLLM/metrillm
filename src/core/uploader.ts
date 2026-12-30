@@ -76,6 +76,7 @@ export interface UploadResult {
 }
 
 export interface UploadBenchOptions {
+  skipRank?: boolean;
   submitterEmail?: string;
   confirmPublic?: boolean;
 }
@@ -208,7 +209,7 @@ export async function uploadBenchResult(
 
   const rank = await getRank(
     supabase,
-    row.global_score,
+    options.skipRank ? null : row.global_score,
     result.hardware.cpu
   );
   return { id, url, ...rank, ...status };

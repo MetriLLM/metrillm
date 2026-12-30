@@ -349,6 +349,17 @@ describe("uploadBenchResult", () => {
     expect(rpcMock).not.toHaveBeenCalled();
   });
 
+  it("returns the public URL without a rank request when the caller skips ranks", async () => {
+    singleMock.mockResolvedValueOnce({ data: { id: "local-share" }, error: null });
+    const { uploadBenchResult } = await import("../src/core/uploader.js");
+    const result = sampleResult();
+    result.fitness.globalScore = 80;
+    const out = await uploadBenchResult(result, { skipRank: true });
+    expect(out.url).toBe("https://metrillm.dev/result/local-share");
+    expect(out.rankGlobalPct).toBeNull();
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
   it("computes percentile ranks when score and counts are available", async () => {
     rpcMock.mockResolvedValueOnce({
       data: { total_count: 100, better_count: 19, cpu_total: 20, cpu_better: 3 },

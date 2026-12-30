@@ -136,7 +136,7 @@ function shouldShortCircuitCiNoMenu(argv: string[]): boolean {
 program
   .name("metrillm")
   .description(
-    "Benchmark local LLMs for hardware fit and task quality, then compute a global verdict"
+    "Measure local speed and task quality under the historical benchmark protocol"
   )
   .version(CLI_VERSION)
   .hook("preAction", (_thisCommand, actionCommand) => {

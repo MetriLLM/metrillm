@@ -75,7 +75,7 @@ export function printBanner(): void {
   }
   console.log("");
   console.log(
-    chalk.dim("  Benchmark local LLMs — hardware fit, task quality, and global verdict")
+    chalk.dim("  Benchmark local LLMs — hardware fit and task quality (historical scale)")
   );
   console.log(chalk.dim(`  ${COPYRIGHT}  v${version}`));
   console.log(chalk.dim(`  Source: ${PROJECT_URL}`));

@@ -265,7 +265,7 @@ describe("bench share policy", () => {
     const telemetry = await import("../src/core/telemetry.js");
     getRuntimeNameMock.mockReturnValue("llama-cpp");
     await benchCommand({ model: "test-model", share: true, setExitCode: false });
-    expect(uploadBenchResultMock).toHaveBeenCalledWith(saveResultMock.mock.calls[0][0], { confirmPublic: true });
+    expect(uploadBenchResultMock).toHaveBeenCalledWith(saveResultMock.mock.calls[0][0], { confirmPublic: true, skipRank: true });
     expect(spinnerSucceedMock).toHaveBeenCalledWith("Shared! https://example.test/result/id-1");
     expect(successMsgMock).not.toHaveBeenCalledWith(expect.stringMatching(/% globally|% on /));
     expect(telemetry.showTelemetryNotice).not.toHaveBeenCalled();
@@ -325,17 +325,18 @@ describe("bench share policy", () => {
     expect(setTimeoutUnrefMock).toHaveBeenCalledTimes(1);
   });
 
-  it("allows upload on full benchmark", async () => {
+  it.each([true, undefined])("shares full Ollama results without ranking (share=%s)", async (share) => {
     await benchCommand({
       model: "test-model",
       perfOnly: false,
-      share: true,
+      share,
       setExitCode: false,
       ciNoMenu: false,
     });
 
     expect(setRuntimeByNameMock).not.toHaveBeenCalled();
     expect(uploadBenchResultMock).toHaveBeenCalledTimes(1);
+    expect(uploadBenchResultMock.mock.calls[0][1].skipRank).toBe(true);
     const savedResult = saveResultMock.mock.calls[0]?.[0];
     expect(savedResult?.modelInfo?.thinkingDetected).toBe(false);
     expect(savedResult?.metadata?.benchmarkProfile).toMatchObject({

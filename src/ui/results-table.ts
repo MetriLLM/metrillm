@@ -6,37 +6,13 @@ import type {
   HardwareInfo,
   PerformanceMetrics,
   QualityMetrics,
-  CategoryLevel,
 } from "../types.js";
 import { formatDuration } from "../utils.js";
-import { scoreColor } from "./score-color.js";
+import { HISTORICAL_NOTICE } from "./verdict.js";
 import { effectiveScore, RESPONSE_TIME_LIMITS_MS } from "../scoring/quality-scorer.js";
-import { supportsUnicode } from "./terminal.js";
 
-const BAR_FILLED = supportsUnicode ? "\u2588" : "#";
-const BAR_EMPTY = supportsUnicode ? "\u2591" : "-";
-
-function compactBar(value: number, max = 100, width = 10): string {
-  if (max <= 0) return BAR_EMPTY.repeat(width);
-  const ratio = Math.max(0, Math.min(1, value / max));
-  const filled = Math.round(ratio * width);
-  return BAR_FILLED.repeat(filled) + BAR_EMPTY.repeat(width - filled);
-}
-
-function levelColor(level: CategoryLevel) {
-  switch (level) {
-    case "Strong": return chalk.green;
-    case "Adequate": return chalk.yellow;
-    case "Weak": return chalk.hex("#FF8C00");
-    case "Poor": return chalk.red;
-  }
-}
-
-function getLevel(score: number): CategoryLevel {
-  if (score >= 75) return "Strong";
-  if (score >= 50) return "Adequate";
-  if (score >= 25) return "Weak";
-  return "Poor";
+function formatScore(value: number | null | undefined): string {
+  return value == null ? "\u2014" : `${value}/100`;
 }
 
 function formatCpuCoresLabel(hw: HardwareInfo): string {
@@ -234,18 +210,13 @@ export function printPerformanceTable(perf: PerformanceMetrics, benchEnvironment
 }
 
 export function printQualityTable(quality: QualityMetrics, timePenalties?: Record<string, number>): void {
-  console.log(
-    chalk.dim(
-      "Quality scores are based on an internal mixed-difficulty dataset; interpret as directional, not absolute."
-    )
-  );
+  console.log(chalk.dim("Pass rate counts correct answers within the deadline. Correct includes late answers."));
 
   const table = new Table({
     head: [
       chalk.bold("Category"),
-      chalk.bold("Score"),
-      chalk.bold("Accuracy"),
-      chalk.bold("Level"),
+      chalk.bold("Pass rate"),
+      chalk.bold("Correct"),
     ],
     style: { head: [], border: [] },
   });
@@ -261,21 +232,11 @@ export function printQualityTable(quality: QualityMetrics, timePenalties?: Recor
 
   for (const cat of categories) {
     const effective = effectiveScore(cat.result, RESPONSE_TIME_LIMITS_MS[cat.key]);
-    const raw = cat.result.score;
-    const level = getLevel(effective);
     const penaltyCount = timePenalties?.[cat.key] ?? 0;
     const accuracyText = penaltyCount > 0
       ? `${cat.result.correct}/${cat.result.total} ${cat.label} ${chalk.yellow(`(${penaltyCount} slow)`)}`
       : `${cat.result.correct}/${cat.result.total} ${cat.label}`;
-    const scoreText = Math.round(effective) !== Math.round(raw)
-      ? `${effective.toFixed(0)}% ${chalk.dim(`(raw ${raw.toFixed(0)}%)`)}`
-      : `${effective.toFixed(0)}%`;
-    table.push([
-      cat.name,
-      scoreColor(effective)(scoreText),
-      accuracyText,
-      levelColor(level)(level),
-    ]);
+    table.push([cat.name, `${effective.toFixed(0)}%`, accuracyText]);
   }
   console.log(table.toString());
 
@@ -300,11 +261,8 @@ export function printSummaryTable(results: BenchResult[]): void {
   const termWidth = process.stdout.columns || 80;
   const compact = termWidth < 100;
 
-  console.log(
-    chalk.dim(
-      "Global = 30% Hardware Fit + 70% Quality. Hardware Fit = host compatibility. Quality = model capability."
-    )
-  );
+  console.log(chalk.yellow(HISTORICAL_NOTICE));
+  console.log(chalk.dim("Global = 30% Hardware Fit + 70% Quality. DQ = disqualifiers."));
 
   const head = [
     chalk.bold("Model"),
@@ -315,13 +273,13 @@ export function printSummaryTable(results: BenchResult[]): void {
     chalk.bold("HW Fit"),
     chalk.bold("Quality"),
     chalk.bold("Global"),
-    ...(compact ? [] : [chalk.bold("DQ"), chalk.bold("Flags")]),
-    chalk.bold("Verdict"),
+    chalk.bold("DQ"),
+    ...(compact ? [] : [chalk.bold("Flags")]),
   ];
 
   const table = new Table({
     head,
-    style: { head: [], border: [] },
+    style: { head: [], border: [], "padding-left": compact ? 0 : 1, "padding-right": compact ? 0 : 1 },
     wordWrap: true,
   });
 
@@ -332,15 +290,6 @@ export function printSummaryTable(results: BenchResult[]): void {
   };
 
   for (const r of results) {
-    const vColor =
-      r.fitness.verdict === "EXCELLENT"
-        ? chalk.green.bold
-        : r.fitness.verdict === "GOOD"
-          ? chalk.blue.bold
-          : r.fitness.verdict === "MARGINAL"
-            ? chalk.yellow.bold
-            : chalk.red.bold;
-
     const flags: string[] = [];
     if (r.hardware.powerMode === "low-power") flags.push(chalk.red("ECO"));
     if (r.modelInfo?.thinkingDetected) flags.push(chalk.magenta("THINK"));
@@ -358,26 +307,11 @@ export function printSummaryTable(results: BenchResult[]): void {
       formatDuration(r.performance.ttft),
       formatSummaryModelMemory(r),
       r.fitness.tuning.profile,
-      scoreColor(r.fitness.hardwareFitScore)(
-        `${compactBar(r.fitness.hardwareFitScore)} ${r.fitness.hardwareFitScore}%`
-      ),
-      r.fitness.qualityScore
-        ? scoreColor(r.fitness.qualityScore.total)(
-            `${compactBar(r.fitness.qualityScore.total)} ${r.fitness.qualityScore.total}%`
-          )
-        : "\u2014",
-      r.fitness.globalScore !== null
-        ? scoreColor(r.fitness.globalScore)(
-            `${compactBar(r.fitness.globalScore)} ${r.fitness.globalScore}%`
-          )
-        : "\u2014",
-      ...(compact
-        ? []
-        : [
-            String(r.fitness.disqualifiers.length),
-            flags.length > 0 ? flags.join(" ") : "\u2014",
-          ]),
-      vColor(r.fitness.verdict),
+      formatScore(r.fitness.hardwareFitScore),
+      formatScore(r.fitness.qualityScore?.total),
+      formatScore(r.fitness.globalScore),
+      String(r.fitness.disqualifiers.length),
+      ...(compact ? [] : [flags.join(" ") || "\u2014"]),
     ];
 
     table.push(row);

@@ -8,9 +8,9 @@
 [![npm downloads](https://img.shields.io/npm/dw/metrillm)](https://www.npmjs.com/package/metrillm)
 [![GitHub stars](https://img.shields.io/github/stars/MetriLLM/metrillm)](https://github.com/MetriLLM/metrillm)
 
-**Benchmark your local LLM models in one command.** Speed, quality, hardware fitness — with a shareable score and public leaderboard.
+**Measure local model speed and task completion on your computer.**
 
-> Think Geekbench, but for local LLMs on your actual hardware.
+> **Historical results · December 30, 2026.** The /100 score uses hardware-relative thresholds and time limits. Reasoning item 43 incorrectly credits Alice instead of Bob. Existing results keep their original values. Treat exported verdicts as historical fields. See the [erratum and exercise inventory](docs/corpus-audit.md) before comparing runs.
 
 ```bash
 npm install -g metrillm@latest
@@ -29,12 +29,12 @@ metrillm bench
 - **Performance metrics**: tokens/sec, time to first token, memory usage, load time
 - **Quality evaluation**: reasoning, coding, math, instruction following, structured output, multilingual (190 questions, 6 categories)
 - **Global score** (0-100): 30% hardware fit + 70% quality
-- **Verdict**: EXCELLENT / GOOD / MARGINAL / NOT RECOMMENDED
-- **One-click share**: `--share` publishes your result and gives you a public URL. Ranked results also get a leaderboard percentile.
+- **Historical export labels**: EXCELLENT / GOOD / MARGINAL / NOT RECOMMENDED
+- **One-click share**: `--share` publishes your result and gives you a public URL.
 
-## Real Benchmark Results
+## Historical Benchmark Results
 
-> From the [public leaderboard](https://metrillm.dev) — all results below were submitted with `metrillm bench --share`.
+> From the [public leaderboard](https://metrillm.dev) — these are archived labels, not current recommendations.
 
 | Model | Machine | CPU | RAM | tok/s | TTFT | Global | Verdict |
 |-------|---------|-----|-----|------:|-----:|-------:|---------|
@@ -56,6 +56,8 @@ metrillm bench
 Sharing publishes the benchmark. If a response is lost, retry the same saved file with MCP’s `share_result`. For llama.cpp results, include `confirmPublic: true`. A matching run returns its original public link. Changing the nickname on a retry does not change attribution. A different result with the same identifier is rejected. An optional contact update can fail independently of the public result.
 
 Self-hosted deployments need the [optional contact RPC](docs/self-hosted-contact.sql) to register a contact. It requires the existing benchmark_leads table with a unique email_hash and the anon role. Install it when missing. Before replacing the June implementation, back up and compare the function definition and grants. Anonymous retries leave the existing contact unchanged. Revoke anonymous execution if you need to suspend registrations. To undo a new installation, drop only the added function with signature `public.upsert_benchmark_lead(text, text, text)`. Benchmark uploads do not depend on contact storage.
+
+The [offline scoring contract](docs/score-v1.md) is experimental and produces no official ranks.
 
 ## Install
 
@@ -192,7 +194,7 @@ You can publish benchmarks without an account.
 | **MCP** | Call `share_result` tool | AI coding assistants |
 | **Plugin** | `/benchmark` skill with share option | Claude Code / Cursor |
 
-Sharing gives you a public URL, a share card, and a challenge link. Ranked results also have global and CPU percentiles. llama.cpp results require `--share` in the CLI or `confirmPublic: true` in MCP and are always unranked.
+Sharing gives you a public URL, a share card, and a challenge link. MCP’s share_result response can include historical global and CPU percentiles. llama.cpp results require `--share` in the CLI or `confirmPublic: true` in MCP and are always unranked.
 
 [Compare your results on the leaderboard &rarr;](https://metrillm.dev)
 

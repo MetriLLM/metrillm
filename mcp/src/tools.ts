@@ -1,3 +1,4 @@
+import { HISTORICAL_NOTICE } from "../../src/ui/verdict.js";
 import { z } from "zod";
 import { lstat, open, readFile, readdir } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, resolve } from "node:path";
@@ -68,16 +69,16 @@ export const toolDefinitions = [
   {
     name: "run_benchmark",
     description:
-      "Run an MetriLLM benchmark on a local model. Measures performance (tokens/s, TTFT, memory) " +
+      "Run a MetriLLM benchmark on a local model. Measures performance (tokens/s, TTFT, memory) " +
       "and optionally quality (reasoning, math, coding, instruction following, structured output, multilingual). " +
-      "Returns a detailed fitness verdict. Warning: benchmarks take 30s to 5+ minutes depending on model size.",
+      "Returns a historical /100 diagnostic. Reasoning item 43 has a known answer key error. Warning: benchmarks take 30s to 5+ minutes depending on model size.",
     inputSchema: runBenchmarkSchema,
   },
   {
     name: "get_results",
     description:
       "Retrieve previously saved benchmark results from ~/.metrillm/results/. " +
-      "Optionally filter by model name. Returns summaries and local file paths.",
+      "Optionally filter by model name. Returns summaries and local file paths. Legacy verdicts are historical diagnostics.",
     inputSchema: getResultsSchema,
   },
   {
@@ -173,6 +174,7 @@ export async function handleRunBenchmark(
   const result = outcome.results[0];
   return JSON.stringify({
     success: true,
+    notice: HISTORICAL_NOTICE,
     model: result.model,
     verdict: result.fitness.verdict,
     globalScore: result.fitness.globalScore,
@@ -245,7 +247,7 @@ export async function handleGetResults(
     }
   }
 
-  return JSON.stringify({ results, count: results.length });
+  return JSON.stringify({ results, count: results.length, notice: HISTORICAL_NOTICE });
 }
 
 export async function handleShareResult(

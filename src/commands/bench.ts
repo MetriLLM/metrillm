@@ -359,16 +359,9 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
           const uploadSpinner = createSpinner("Uploading result...");
           uploadSpinner.start();
           try {
-            const uploaded = await uploadBenchResult(benchResult, { confirmPublic: true });
+            const uploaded = await uploadBenchResult(benchResult, { confirmPublic: true, skipRank: true });
             uploadSpinner.succeed(`${uploaded.alreadyShared ? "Already shared:" : "Shared!"} ${uploaded.url}`);
             if (uploaded.contactFailed) warnMsg("Result shared, but contact details could not be saved.");
-            if (uploaded.rankGlobalPct != null) {
-              const parts: string[] = [`Top ${uploaded.rankGlobalPct}% globally`];
-              if (uploaded.rankCpuPct != null) {
-                parts.push(`Top ${uploaded.rankCpuPct}% on ${benchResult.hardware.cpu}`);
-              }
-              successMsg(`  → ${parts.join(" · ")}`);
-            }
             if (!isLlamaCpp && !uploaded.alreadyShared) await trackBenchShared({ model: benchResult.model, verdict: benchResult.fitness.verdict });
           } catch (err) {
             const msg = err instanceof Error ? err.message : "Unknown error";
@@ -454,16 +447,9 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
           const uploadSpinner = createSpinner("Uploading result...");
           uploadSpinner.start();
           try {
-            const uploaded = await uploadBenchResult(uploadPayload, { submitterEmail });
+            const uploaded = await uploadBenchResult(uploadPayload, { submitterEmail, skipRank: true });
             uploadSpinner.succeed(`${uploaded.alreadyShared ? "Already shared:" : "Shared!"} ${uploaded.url}`);
             if (uploaded.contactFailed) warnMsg("Result shared, but contact details could not be saved.");
-            if (uploaded.rankGlobalPct != null) {
-              const parts: string[] = [`Top ${uploaded.rankGlobalPct}% globally`];
-              if (uploaded.rankCpuPct != null) {
-                parts.push(`Top ${uploaded.rankCpuPct}% on ${result.hardware.cpu}`);
-              }
-              successMsg(`  → ${parts.join(" · ")}`);
-            }
             if (!uploaded.alreadyShared) await trackBenchShared({ model: result.model, verdict: result.fitness.verdict });
             openUrl(uploaded.url);
           } catch (err) {
