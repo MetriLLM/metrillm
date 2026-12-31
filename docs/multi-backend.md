@@ -62,7 +62,7 @@ metrillm bench --backend vllm --model '<listed-id>' --perf-only
 
 Remove `--perf-only` for the historical quality exercises. Use `--thinking` (MCP `thinking: true`) for reasoning models that ignore the template setting. Set `MLX_LM_BASE_URL` or `VLLM_BASE_URL` to an HTTP origin on 127.0.0.1 or [::1], without a path. Each connector reads only its own optional bearer token (`MLX_LM_API_KEY` or `VLLM_API_KEY`).
 
-The MLX-LM catalog can include cached models. For vLLM, the CLI exposes only the first served ID. A [secondary alias](https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py) can return the first name in a response, preventing exact identity checks. The CLI requires a single advertised ID and leaves model loading, eviction and cache policy to the server. It records the selected backend, leaves format and version unknown and marks load time and resident memory unavailable. Throughput based on streamed text timing is an estimate. If no performance prompt produces visible text, the run stops without a score because time to first visible token is unavailable. These diagnostics cannot be uploaded through the CLI or MCP and do not enter Score v1. Both adapters have loopback protocol tests. On Apple silicon, MLX-LM 0.32.2 served a tiny randomly initialized Llama model through discovery, warmup and five performance prompts. On Linux ARM64, vLLM 0.36.0 served a one-layer Llama with random weights on CPU. The 0.4.0 CLI found the model, ran warmup and five performance prompts, flagged missing load time and memory data, and rejected sharing. MCP listed the model, ran a benchmark and read the saved result. These checks cover integration only. CUDA performance and GPU memory reporting remain unverified.
+The MLX-LM catalog can include cached models. For vLLM, the CLI exposes only the first served ID. A [secondary alias](https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py) can return the first name in a response, preventing exact identity checks. A benchmark requires `--model` with one advertised ID. The CLI leaves model loading, eviction and cache policy to the server. It records the selected backend, leaves format and version unknown and marks load time and resident memory unavailable. Throughput based on streamed text timing is an estimate. If no performance prompt produces visible text, the run stops without a score because time to first visible token is unavailable. These diagnostics cannot be uploaded through the CLI or MCP and do not enter Score v1. Their benchmark runs send no usage events. The interactive menu does not offer these two backends. Both adapters have loopback protocol tests. On Apple silicon, MLX-LM 0.32.2 served a tiny randomly initialized Llama model through discovery, warmup and five performance prompts. On Linux ARM64, vLLM 0.36.0 served a one-layer Llama with random weights on CPU. The 0.4.0 CLI found the model, ran warmup and five performance prompts, flagged missing load time and memory data, and rejected sharing. MCP listed the model, ran a benchmark and read the saved result. These checks cover integration only. CUDA performance and GPU memory reporting remain unverified.
 
 To repeat the Linux check with a local Llama checkpoint that includes a chat template, use the [CPU image](https://docs.vllm.ai/en/stable/getting_started/installation/cpu/) on an ARM64 host. Run the CLI commands above with model ID `tiny-linux`. The test used the following image and memory limits.
 
@@ -109,6 +109,7 @@ can forward requests to another machine and does not establish hardware provenan
   version. For thinking benchmarks, configure the model and server to enable
   thinking and run with `--thinking`.
 - llama-server controls keep-alive. MetriLLM can request unloading in router mode.
+- llama.cpp benchmark runs send no usage events.
 - Use `--share` on a full interactive run to publish an unranked result.
   JSON mode keeps results local. Scores stay out of public rankings because
   server memory and context settings can differ between runtimes.
@@ -149,11 +150,11 @@ export interface LLMRuntime {
 ### Runtime Selection
 
 ```typescript
-import { setRuntime, getRuntime, getRuntimeName, getRuntimeModelFormat } from "./core/runtime.js";
+import { setRuntimeByName, getRuntimeName, getRuntimeModelFormat } from "./core/runtime.js";
 
 // Default: OllamaRuntime
 // Switch backend:
-setRuntime(new LMStudioRuntime());
+setRuntimeByName("lm-studio");
 
 // Access backend info:
 getRuntimeName();        // "lm-studio"
@@ -173,7 +174,7 @@ These are populated from `RunMetadata.runtimeBackend` and `RunMetadata.modelForm
 
 ## Adding a New Backend — Checklist
 
-1. **Create runtime class** — `src/core/<backend>-runtime.ts` implementing `LLMRuntime`
+1. **Create runtime class** — in `src/core/runtime.ts`, implementing `LLMRuntime`
    - Set `name` to the backend identifier (e.g. `"lm-studio"`)
    - Set `modelFormat` to the default format (e.g. `"gguf"`)
    - Implement all interface methods (generate, listModels, etc.)

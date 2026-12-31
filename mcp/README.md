@@ -49,9 +49,12 @@ Add to your editor's MCP configuration:
   - [Ollama](https://ollama.com) (`ollama serve`)
   - llama.cpp (local HTTP server on 127.0.0.1 or [::1])
   - [LM Studio](https://lmstudio.ai/) (Local Server enabled)
+  - MLX-LM (`mlx_lm.server`) or vLLM (`vllm serve`) on 127.0.0.1 or [::1], for [local diagnostics](../docs/multi-backend.md#local-diagnostics)
 - At least one model available on the selected runtime
 
 ## Available Tools
+
+The `runtime` parameter accepts `"ollama"`, `"lm-studio"`, `"llama-cpp"` (or `"llamacpp"`), `"mlx-lm"` and `"vllm"`. It defaults to `"ollama"`. Server URLs and keys use the same [environment variables as the CLI](../README.md#runtime-backends).
 
 ### `list_models`
 
@@ -59,7 +62,7 @@ List all locally available LLM models.
 
 | Param | Type | Default | Description |
 |---|---|---|---|
-| `runtime` | `"ollama" \| "lm-studio" \| "llama-cpp"` | `"ollama"` | Inference runtime |
+| `runtime` | `"ollama" \| "lm-studio" \| "llama-cpp" \| "mlx-lm" \| "vllm"` | `"ollama"` | Inference runtime |
 
 **Example response:**
 ```json
@@ -78,13 +81,17 @@ Run a full benchmark (performance + quality) on a local model.
 | Param | Type | Default | Description |
 |---|---|---|---|
 | `model` | `string` | *(required)* | Model name (e.g. `"llama3.2:3b"`) |
-| `runtime` | `"ollama" \| "lm-studio" \| "llama-cpp"` | `"ollama"` | Inference runtime |
+| `runtime` | `"ollama" \| "lm-studio" \| "llama-cpp" \| "mlx-lm" \| "vllm"` | `"ollama"` | Inference runtime |
 | `perfOnly` | `boolean` | `false` | If `true`, measure performance only (skip quality) |
+| `thinking` | `boolean` | `false` | Allow model reasoning during the benchmark |
+
+With llama.cpp, MLX-LM and vLLM, `model` must be an ID returned by `list_models`, and `memoryUsedGB` and `memoryPercent` are `null`. MCP benchmarks are saved locally and never shared automatically.
 
 **Example response:**
 ```json
 {
   "success": true,
+  "notice": "Historical /100 scores vary by host. Use for diagnostics only.\n...",
   "model": "llama3.2:3b",
   "verdict": "GOOD",
   "globalScore": 65,
@@ -105,11 +112,11 @@ Retrieve previous benchmark results stored locally.
 | Param | Type | Default | Description |
 |---|---|---|---|
 | `model` | `string` | *(optional)* | Filter by model name (substring match) |
-| `runtime` | `"ollama" \| "lm-studio" \| "llama-cpp"` | `"ollama"` | Inference runtime |
+| `runtime` | `"ollama" \| "lm-studio" \| "llama-cpp" \| "mlx-lm" \| "vllm"` | `"ollama"` | Inference runtime |
 
 ### `share_result`
 
-Publish a saved benchmark after the user agrees to share it. The tool returns its public URL. llama.cpp results are unranked.
+Publish a saved benchmark after the user agrees to share it. The tool returns its public URL. llama.cpp results are unranked and need a full (not `perfOnly`) run. MLX-LM and vLLM results are local only and are rejected.
 
 | Param | Type | Description |
 |---|---|---|
@@ -132,8 +139,10 @@ mcp/src/index.ts  → MCP entry point (stdio transport)
 mcp/src/tools.ts  → Tool definitions + calls to CLI modules
     ↓
 ../src/core/      → CLI logic reused directly
-../src/commands/  → CLI commands (bench, list)
+../src/commands/  → CLI commands (bench)
 ```
+
+`mcp/src/bench-result-schema.ts` validates a result file before `share_result` publishes it.
 
 No code duplication — the MCP server imports CLI modules directly.
 
@@ -143,9 +152,9 @@ No code duplication — the MCP server imports CLI modules directly.
 |---|---|
 | Ollama | Supported |
 | LM Studio | Supported |
-| MLX | Planned |
 | llama.cpp | Supported |
-| vLLM | Planned |
+| MLX-LM | Local diagnostics only |
+| vLLM | Local diagnostics only |
 
 Listing, benchmarking and history tools accept `runtime`. Sharing reads the backend from the saved result.
 

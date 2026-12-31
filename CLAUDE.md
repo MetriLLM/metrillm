@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-MetriLLM — CLI benchmark tool for local LLM models (Ollama, LM Studio and llama.cpp). Measures performance (tok/s, TTFT, memory, CPU load), quality (reasoning, math, coding, instruction following, structured output, multilingual), and computes a hardware fitness verdict.
+MetriLLM — CLI benchmark tool for local LLM models (Ollama, LM Studio, llama.cpp, MLX-LM and vLLM). Measures performance (tok/s, TTFT, memory, CPU load), quality (reasoning, math, coding, instruction following, structured output, multilingual), and computes a hardware fitness verdict.
 
 ## Commands
 
@@ -24,11 +24,11 @@ Run a single test by name: `npx vitest run -t "test name pattern"`
 
 ## Architecture
 
-**Entry point**: `src/index.ts` — Commander.js CLI with interactive menu fallback.
+**Entry point**: `src/index.ts` — runs the offline `document-pilot` command, otherwise loads `src/cli-main.ts` (Commander.js CLI with interactive menu fallback).
 
 **Benchmark flow** (`src/commands/bench.ts`):
 1. Detect hardware (`src/core/hardware.ts`) via systeminformation
-2. List/select Ollama models (`src/core/ollama-client.ts`)
+2. List/select models on the chosen runtime (`src/core/runtime.ts`)
 3. Run performance benchmark (5 prompts + warmup) → `src/benchmarks/performance.ts`
 4. Run quality benchmarks (6 categories) → `src/benchmarks/*.ts` against `src/datasets/*.json`
 5. Compute scores → `src/scoring/` (performance-scorer, quality-scorer, fitness)
@@ -48,13 +48,13 @@ Run a single test by name: `npx vitest run -t "test name pattern"`
 - `src/scoring/` — Score computation and fitness verdict logic
 - `src/core/` — Infrastructure (runtime clients, hardware detection, storage, upload, export)
 - `src/ui/` — CLI output formatting (tables, spinners, menus, verdict display)
-- `src/commands/` — CLI command handlers (bench, list, menu)
+- `src/commands/` — CLI command handlers (bench, list, document-pilot); the interactive menu is `src/ui/menu.ts`
 - `mcp/` — MCP server for IDE integration (separate `package.json`, published as `metrillm-mcp`)
 - `plugins/` — IDE plugins (Claude Code, Cursor) with skills, agents, and rules
 
 ## Database
 
-Supabase (PostgreSQL) with RLS — public read + public insert, immutable rows. Table `benchmarks` with indexed columns for leaderboard queries. Deduplication via `raw_log_hash` unique constraint. Upload credentials are provided via env vars (`METRILLM_SUPABASE_URL`, `METRILLM_SUPABASE_ANON_KEY`).
+Supabase (PostgreSQL) with RLS — public read + public insert, immutable rows. Table `benchmarks` with indexed columns for leaderboard queries. Deduplication via `raw_log_hash` unique constraint. Official upload defaults are built into `src/core/uploader.ts`; env vars (`METRILLM_SUPABASE_URL`, `METRILLM_SUPABASE_ANON_KEY`) override them.
 
 ## Companion repo
 
@@ -66,7 +66,7 @@ The public leaderboard website lives in a separate repo: `MetriLLM/metrillm-web`
 
 ## Multi-runtime
 
-Supports **Ollama** (`src/core/ollama-client.ts`) and **LM Studio** (`src/core/lm-studio-client.ts`). Runtime abstraction via `src/core/runtime.ts` — all benchmark code calls `generateStream()`, `listModels()`, etc. from runtime.ts, never from clients directly.
+Supports **Ollama** (`src/core/ollama-client.ts`), **LM Studio** (`src/core/lm-studio-client.ts`) and **llama.cpp** (`src/core/llama-cpp-client.ts`). **MLX-LM** and **vLLM** reuse the llama.cpp chat transport for local-only diagnostics ([details](docs/multi-backend.md#local-diagnostics)). Runtime abstraction via `src/core/runtime.ts` — all benchmark code calls `generateStream()`, `listModels()`, etc. from runtime.ts, never from clients directly.
 
 ## CI
 

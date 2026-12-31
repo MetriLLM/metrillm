@@ -91,7 +91,10 @@ npx metrillm@latest bench
 ## Usage
 
 ```bash
-# Interactive mode — pick models from a menu
+# Interactive menu
+metrillm
+
+# Benchmark all installed models
 metrillm bench
 
 # Benchmark a specific model
@@ -100,17 +103,14 @@ metrillm bench --model gemma3:4b
 # Benchmark with LM Studio backend
 metrillm bench --backend lm-studio --model qwen3-8b
 
-# Benchmark all installed models
-metrillm bench --all
-
 # Publish your result and print its URL
 metrillm bench --share
 
 # CI/non-interactive mode
 metrillm bench --ci-no-menu --share
 
-# Force unload after each model (useful for memory isolation)
-metrillm bench --all --unload-after-bench
+# Force unload after the run (the default when benchmarking all models)
+metrillm bench --model gemma3:4b --unload-after-bench
 
 # Export results locally
 metrillm bench --export json
@@ -149,6 +149,8 @@ Alternatively, use `npx metrillm@latest` which bypasses the issue entirely.
 | llama.cpp | `--backend llama-cpp` | `http://127.0.0.1:8080` | `LLAMA_CPP_BASE_URL` (optional), `LLAMA_CPP_API_KEY` (optional) |
 | MLX-LM | `--backend mlx-lm` | `http://127.0.0.1:8080` | `MLX_LM_BASE_URL`, `MLX_LM_API_KEY` (optional) |
 | vLLM | `--backend vllm` | `http://127.0.0.1:8000` | `VLLM_BASE_URL`, `VLLM_API_KEY` (optional) |
+
+Without `--backend`, `bench` and `list` use Ollama. The backend saved in the interactive menu settings applies to menu actions only. The menu offers Ollama, LM Studio and llama.cpp.
 
 MLX-LM and vLLM require an explicit `--model`. Their [diagnostic results](docs/multi-backend.md#local-diagnostics) stay on your machine, even if you have enabled automatic sharing.
 
@@ -263,10 +265,10 @@ Pre-built bundles (MCP + skills + agents) for deeper IDE integration.
 **Install:**
 ```bash
 # Claude Code
-cp -r plugins/claude-code/.claude/* ~/.claude/
+claude --plugin-dir ./plugins/claude-code
 
 # Cursor
-cp -r plugins/cursor/.cursor/* ~/.cursor/
+cp -r plugins/cursor ~/.cursor/plugins/local/metrillm
 ```
 
 See [Claude Code plugin](plugins/claude-code/README.md) and [Cursor plugin](plugins/cursor/README.md) for details.

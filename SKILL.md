@@ -16,9 +16,10 @@ Test any local model and get a clear verdict: is it worth running on your machin
 ## Prerequisites
 
 1. **Node.js 20+** — check with `node -v`
-2. **Ollama** or **LM Studio** installed and running
+2. A local runtime installed and running
    - Ollama: [ollama.com](https://ollama.com), then `ollama serve`
    - LM Studio: [lmstudio.ai](https://lmstudio.ai), load a model and start the server
+   - llama.cpp, or MLX-LM and vLLM for local diagnostics: see [runtime setup](docs/multi-backend.md)
 3. **MetriLLM CLI** — install globally:
 
 ```bash
@@ -30,8 +31,10 @@ npm install -g metrillm@latest
 ### List available models
 
 ```bash
-ollama list
+metrillm list
 ```
+
+Ollama is the default. For another runtime, add `--backend lm-studio`, `llama-cpp`, `mlx-lm` or `vllm` to `list` and `bench`.
 
 ### Run a full benchmark
 
@@ -66,7 +69,7 @@ Read any JSON file to see full benchmark details.
 metrillm bench --model $ARGUMENTS --share
 ```
 
-Uploads your result to the [MetriLLM community leaderboard](https://metrillm.dev) — an open, community-driven ranking of local LLM performance across real hardware. Compare your results with others and help the community find the best models for every setup. Shared data includes: model name, scores, hardware specs (CPU, RAM, GPU). No personal data is sent.
+Uploads your result to the [MetriLLM community leaderboard](https://metrillm.dev) — an open, community-driven ranking of local LLM performance across real hardware. Compare your results with others and help the community find the best models for every setup. Shared data includes: model name, scores, hardware specs (CPU, RAM, GPU). No personal data is sent. llama.cpp results are published unranked. MLX-LM and vLLM results cannot be shared.
 
 ## Interpreting Results
 

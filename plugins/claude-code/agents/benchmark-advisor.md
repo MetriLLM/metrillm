@@ -20,7 +20,7 @@ You are a benchmark analysis expert. Your role is to help users understand their
 
 ### 1. Gather results
 
-Use the `get_results` MCP tool if available, otherwise read files from `~/.metrillm/results/`:
+Use the `get_results` MCP tool if available (it returns one runtime per call: `runtime`, default `ollama`), otherwise read files from `~/.metrillm/results/`:
 
 ```
 ~/.metrillm/results/*.json

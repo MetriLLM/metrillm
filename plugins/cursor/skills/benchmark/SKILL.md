@@ -13,7 +13,7 @@ Run an MetriLLM benchmark on a locally available model. This skill handles setup
 
 Before running any benchmark, verify the environment:
 
-1. **Runtime reachable**: Run `metrillm list` to check the active backend. If needed, use `metrillm list --backend <name>` for a specific runtime and tell the user to start that runtime first.
+1. **Runtime reachable**: Run `metrillm list` to check Ollama, the default backend. Use `metrillm list --backend <name>` (`lm-studio`, `llama-cpp`, `mlx-lm`, `vllm`) for another runtime and tell the user to start that runtime first.
 2. **MetriLLM available**: If the MetriLLM MCP server is connected, use the MCP tools directly. Otherwise, check if `metrillm` works.
 
 ## Workflow
@@ -30,9 +30,9 @@ Help the user pick a model if they're unsure. Smaller models (1-3B) benchmark fa
 ### Step 2 — Run the benchmark
 
 **With MCP** (preferred):
-Use the `run_benchmark` tool with the model name. Set `perfOnly: true` for performance-only (faster).
+Use the `run_benchmark` tool with the model name, plus `runtime` when it is not Ollama. Set `perfOnly: true` for performance-only (faster).
 
-**Without MCP**:
+**Without MCP** (add `--backend <name>` when the runtime is not Ollama):
 ```bash
 metrillm bench --model <model-name> --json
 ```
@@ -55,6 +55,8 @@ The benchmark produces a JSON result with:
 | `fitness.globalScore` | 0-100 composite score (30% perf + 70% quality) |
 | `fitness.interpretation` | Human-readable summary of the verdict |
 
+On llama.cpp, MLX-LM and vLLM, model memory is unavailable: do not read it as 0 GB.
+
 Present the results in a clear, concise format. Highlight the verdict prominently.
 
 ### Step 4 — Compare (optional)
@@ -72,6 +74,8 @@ If the user wants to share results to the public leaderboard:
 
 - **With MCP**: Use the `share_result` tool with the result file path.
 - **Without MCP**: `metrillm bench --model <model-name> --share`
+
+llama.cpp results are unranked, and `share_result` requires `confirmPublic: true` for them once the user has agreed to publish. MLX-LM and vLLM results cannot be shared.
 
 Uses official upload defaults by default. For self-hosted/staging deployments, set `METRILLM_SUPABASE_URL` and `METRILLM_SUPABASE_ANON_KEY`.
 

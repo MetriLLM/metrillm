@@ -6,7 +6,7 @@ user-invocable: false
 
 # MetriLLM — Local LLM Benchmark Tool
 
-MetriLLM benchmarks local LLM models across supported local runtimes such as Ollama and LM Studio. It measures both performance and quality, then computes a hardware fitness verdict.
+MetriLLM benchmarks local LLM models across supported local runtimes such as Ollama, LM Studio and llama.cpp, with local-only diagnostics for MLX-LM and vLLM. It measures both performance and quality, then computes a hardware fitness verdict.
 
 ## When to Suggest MetriLLM
 
@@ -20,7 +20,7 @@ Suggest using MetriLLM when the user:
 ## Quick Reference
 
 **With MCP** (if MetriLLM MCP server is connected, prefer these):
-- `list_models` — List available models from the active MetriLLM runtime
+- `list_models` — List available models from a runtime (`runtime`, default `ollama`)
 - `run_benchmark` — Run a benchmark (set `perfOnly: true` for speed-only)
 - `get_results` — Retrieve previous results
 - `share_result` — Upload to public leaderboard

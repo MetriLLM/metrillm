@@ -10,7 +10,7 @@ MetriLLM is an open-source CLI tool that benchmarks local LLM models running on 
 - **Language**: TypeScript (ESM, Node 20+)
 - **Runtimes**: Ollama (`src/core/ollama-client.ts`), LM Studio (`src/core/lm-studio-client.ts`), llama.cpp (`src/core/llama-cpp-client.ts`), abstracted via `src/core/runtime.ts`
 - **MLX-LM and vLLM**: use the shared loopback chat transport in `src/core/llama-cpp-client.ts`. Require an advertised model, disable benchmark telemetry and refuse upload, including through MCP. See [local diagnostics](docs/multi-backend.md#local-diagnostics).
-- **llama.cpp results**: saved locally by default. Explicit sharing publishes an unranked result. See [runtime setup and metric limits](docs/multi-backend.md#llamacpp).
+- **llama.cpp results**: saved locally by default. Explicit sharing publishes an unranked result. Benchmark telemetry is disabled. See [runtime setup and metric limits](docs/multi-backend.md#llamacpp).
 - **Companion repo**: `MetriLLM/metrillm-web` (private) — leaderboard website at `metrillm.dev`
 
 ## Project Structure
@@ -18,12 +18,13 @@ MetriLLM is an open-source CLI tool that benchmarks local LLM models running on 
 ```
 src/
   benchmarks/       # Benchmark runners (performance + 6 quality categories)
-  commands/         # CLI command handlers (bench, list)
-  core/             # Infrastructure (Ollama client, hardware detection, storage, upload, telemetry)
+  commands/         # CLI command handlers (bench, list, document-pilot)
+  core/             # Infrastructure (runtime clients, hardware detection, storage, upload, telemetry)
   datasets/         # Ground truth JSON fixtures for quality evaluation
   scoring/          # Score computation (performance, quality, fitness verdict)
   ui/               # CLI output (tables, spinners, menus, verdict display)
-  index.ts          # Entry point — Commander.js CLI with interactive menu fallback
+  index.ts          # Entry point — dispatches document-pilot, otherwise loads cli-main.ts
+  cli-main.ts       # Commander.js CLI with interactive menu fallback
   types.ts          # Shared types (also used by companion website)
 tests/              # Vitest unit/regression tests (mirrors src/ structure)
 mcp/                # MCP server for IDE integration (Claude Code, Cursor, etc.)
@@ -69,12 +70,12 @@ Run a single test: `npx vitest run tests/scoring.test.ts`
 ## Security
 
 - **Node >= 20** required (`.nvmrc`)
-- Env vars used: `METRILLM_SUPABASE_URL`, `METRILLM_SUPABASE_ANON_KEY`, `OLLAMA_HOST` (targets non-default Ollama endpoints)
+- Env vars used: `METRILLM_SUPABASE_URL`, `METRILLM_SUPABASE_ANON_KEY`, `OLLAMA_HOST` (targets non-default Ollama endpoints), `LM_STUDIO_BASE_URL`, `LLAMA_CPP_BASE_URL`, `MLX_LM_BASE_URL`, `VLLM_BASE_URL`, and the optional `LM_STUDIO_API_KEY`, `LLAMA_CPP_API_KEY`, `MLX_LM_API_KEY`, `VLLM_API_KEY`
 - `src/benchmarks/coding.ts` runs LLM-generated code in a Node VM sandbox — changes require extra care
 
 ## Database
 
-Supabase (PostgreSQL) with RLS — public read + public insert, immutable rows. Upload credentials via env vars. The migrations in supabase/migrations are historical. Compare the deployed schema and policies before any migration. Never replay the full history on an existing database.
+Supabase (PostgreSQL) with RLS — public read + public insert, immutable rows. Official upload defaults are built into `src/core/uploader.ts`; env vars override them. The migrations in supabase/migrations are historical. Compare the deployed schema and policies before any migration. Never replay the full history on an existing database.
 
 ## CI
 
