@@ -93,7 +93,7 @@ async function promptSubmitterProfile(
     console.log(chalk.yellow("Nickname must be between 2 and 40 characters."));
   }
 
-  console.log(chalk.dim("Your email is never stored — only a SHA-256 hash is saved to match your leaderboard entries."));
+  console.log(chalk.dim("Your email is saved locally and stored privately by MetriLLM; only its hash is public."));
   while (true) {
     const emailHint = defaults.email ? ` [${defaults.email}]` : "";
     const emailAnswer = await ask(`Email${emailHint} > `);

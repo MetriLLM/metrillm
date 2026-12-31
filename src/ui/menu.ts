@@ -626,7 +626,7 @@ function settingsMenuOptions(
     {
       label: `Benchmark profile: ${hasSubmitterProfile ? "SET" : "NOT SET"}`,
       value: "edit-submitter-profile",
-      hint: "Nickname + email to link shared runs to your dashboard. Only a hash is stored, never the email itself.",
+      hint: "Interactive shares publish nickname + email hash; the email is stored privately.",
     },
     {
       label: "Clear benchmark profile",

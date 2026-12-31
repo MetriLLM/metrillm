@@ -41,4 +41,5 @@ The following are out of scope:
 - **No secrets in source code**: All credentials are loaded from environment variables at runtime
 - **Supabase anon key**: The anon key is intentionally public and relies on Row Level Security (RLS) for access control — public read + public insert, immutable rows
 - **Coding sandbox**: LLM-generated code runs in a Node.js VM sandbox with `strings: false, wasm: false` and worker thread isolation
-- **Telemetry**: Opt-in only, anonymous (hashed CPU+OS+arch), no personal data collected
+- **Telemetry**: On when the CLI has a PostHog key, unless disabled with `metrillm bench --no-telemetry` (saved in `~/.metrillm/config.json`). Ollama and LM Studio runs send benchmark events (model, OS, architecture, CPU cores, RAM, verdict, score, speed, duration) to PostHog EU under an ID hashed from CPU model, OS and architecture. llama.cpp, MLX-LM and vLLM runs send none
+- **Sharing**: Publishes the full benchmark result, hardware included. When a benchmark profile exists, the interactive share flow (auto-share included) also publishes the nickname and a SHA-256 hash of the email; the email itself is sent separately to a non-public contact table ([self-hosted RPC](docs/self-hosted-contact.sql))
