@@ -7,9 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
-### Changed
+## [0.4.1] - 2027-01-01
 
-- The share prompt, the benchmark profile prompt and its settings hint were reworded to describe what sharing sends.
+### Fixed
+
+- The share prompt, benchmark profile prompt and settings hint now say what sharing sends. When you share from the prompt, auto-share included, a benchmark profile adds your nickname to the public record and stores your email privately; the email is never published. `--share` leaves the profile out. The official leaderboard keeps the email hash private; other servers may publish it. Version 0.4.0 wrongly said that no personal data was published and that your email was never stored.
 
 ## [0.4.0] - 2026-12-30
 
