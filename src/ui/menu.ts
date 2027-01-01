@@ -626,7 +626,7 @@ function settingsMenuOptions(
     {
       label: `Benchmark profile: ${hasSubmitterProfile ? "SET" : "NOT SET"}`,
       value: "edit-submitter-profile",
-      hint: "Interactive shares publish nickname + email hash; the email is stored privately.",
+      hint: "Interactive shares publish your nickname (other servers may add an email hash). Email stays private.",
     },
     {
       label: "Clear benchmark profile",

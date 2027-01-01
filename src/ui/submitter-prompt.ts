@@ -93,7 +93,7 @@ async function promptSubmitterProfile(
     console.log(chalk.yellow("Nickname must be between 2 and 40 characters."));
   }
 
-  console.log(chalk.dim("Your email is saved locally and stored privately by MetriLLM; only its hash is public."));
+  console.log(chalk.dim("Your email is saved locally and stored privately by MetriLLM; it is never published."));
   while (true) {
     const emailHint = defaults.email ? ` [${defaults.email}]` : "";
     const emailAnswer = await ask(`Email${emailHint} > `);
@@ -140,7 +140,7 @@ export async function resolveSubmitterForShare(
   console.log("");
   console.log(chalk.bold.cyan("Link Your Benchmark History (optional)"));
   console.log(chalk.dim("Add a nickname and email to find your future benchmark dashboard."));
-  console.log(chalk.dim("Email stays private; only a hash is attached to the public benchmark record."));
+  console.log(chalk.dim("Your email stays private. Public: your nickname; other servers may also publish an email hash."));
 
   const consent = (await ask("Add nickname + email now? [Y/n] > "))?.trim().toLowerCase();
   if (consent === "n" || consent === "no") {

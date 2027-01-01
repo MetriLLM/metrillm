@@ -52,7 +52,7 @@ function renderShareMenu(result: BenchResult, selectedIndex: number, lastRendere
   lines.push(chalk.dim(`    ${result.model} @ ${tps} tok/s (${ram} RAM)`));
   lines.push("");
   lines.push(chalk.bold("  Share your result on the public leaderboard?"));
-  lines.push(chalk.dim("     Public: full result, plus nickname and email hash if using a profile."));
+  lines.push(chalk.dim("     Public: result, profile nickname (other servers may also show email hash)."));
   lines.push("");
 
   for (let i = 0; i < SHARE_OPTIONS.length; i++) {
