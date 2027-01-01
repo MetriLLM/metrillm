@@ -1,8 +1,8 @@
 class Metrillm < Formula
   desc "Benchmark local LLM models for speed, quality, and hardware fit"
   homepage "https://github.com/MetriLLM/metrillm"
-  url "https://registry.npmjs.org/metrillm/-/metrillm-0.4.1.tgz"
-  sha256 "ee9910a8a69e2818e257a6bec9080cfc090892bede13ef6158058d24da6ae56a"
+  url "https://registry.npmjs.org/metrillm/-/metrillm-0.5.0.tgz"
+  sha256 "ad17cc9df13597b8d13143690b225f3f5228f86dcf16db87ff5cd0737bd5e48b"
   license "Apache-2.0"
 
   depends_on "node"
