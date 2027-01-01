@@ -85,7 +85,7 @@ Run a full benchmark (performance + quality) on a local model.
 | `perfOnly` | `boolean` | `false` | If `true`, measure performance only (skip quality) |
 | `thinking` | `boolean` | `false` | Allow model reasoning during the benchmark |
 
-With llama.cpp, MLX-LM and vLLM, `model` must be an ID returned by `list_models`, and `memoryUsedGB` and `memoryPercent` are `null`. MCP benchmarks are saved locally and never shared automatically.
+With `perfOnly`, `globalScore` and `qualityScore` are `null`. With llama.cpp, MLX-LM and vLLM, `model` must be an ID returned by `list_models`, and `memoryUsedGB` and `memoryPercent` are `null`. MCP benchmarks are saved locally and never shared automatically.
 
 **Example response:**
 ```json
@@ -101,7 +101,10 @@ With llama.cpp, MLX-LM and vLLM, `model` must be an ID returned by `list_models`
     "memoryUsedGB": 2.1,
     "memoryPercent": 13
   },
-  "interpretation": "This model runs well on your hardware."
+  "performanceScore": { "total": 72, "speed": 35, "ttft": 17, "memory": 20 },
+  "qualityScore": { "total": 62, "reasoning": 12, "coding": 10, "instructionFollowing": 14, "structuredOutput": 10, "math": 9, "multilingual": 7 },
+  "interpretation": "This model runs well on your hardware.",
+  "savedLocally": true
 }
 ```
 
@@ -114,6 +117,8 @@ Retrieve previous benchmark results stored locally.
 | `model` | `string` | *(optional)* | Filter by model name (substring match) |
 | `runtime` | `"ollama" \| "lm-studio" \| "llama-cpp" \| "mlx-lm" \| "vllm"` | `"ollama"` | Inference runtime |
 
+Each entry holds `file`, `model`, `verdict`, `globalScore`, `tokensPerSecond` and `timestamp`. Pass `file` to `share_result`. The response also carries the `notice` about historical scores.
+
 ### `share_result`
 
 Publish a saved benchmark after the user agrees to share it. The tool returns its public URL. llama.cpp results are unranked and need a full (not `perfOnly`) run. MLX-LM and vLLM results are local only and are rejected.
@@ -122,6 +127,8 @@ Publish a saved benchmark after the user agrees to share it. The tool returns it
 |---|---|---|
 | `resultFile` | `string` | Absolute path to the result JSON file inside `~/.metrillm/results/` |
 | `confirmPublic` | `boolean` | For llama.cpp results, set to `true` after the user agrees to publish this result |
+
+The response holds `id`, `url`, `alreadyShared` (`true` when this run was already published), `rankGlobalPct`, `rankCpuPct` and `totalCount`. Percentiles are `null` for unranked results.
 
 Uses official MetriLLM upload defaults out of the box.
 

@@ -110,7 +110,7 @@ can forward requests to another machine and does not establish hardware provenan
   thinking and run with `--thinking`.
 - llama-server controls keep-alive. MetriLLM can request unloading in router mode.
 - llama.cpp benchmark runs send no usage events.
-- Use `--share` on a full interactive run to publish an unranked result.
+- Use `--share` without `--json` on a full run to publish an unranked result.
   JSON mode keeps results local. Scores stay out of public rankings because
   server memory and context settings can differ between runtimes.
 

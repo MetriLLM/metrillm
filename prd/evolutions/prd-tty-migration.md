@@ -30,7 +30,7 @@
 | `thinking-prompt.ts` | 41 | Prompt y/N simple | Low |
 | `results-table.ts` | 386 | Tables cli-table3 + coloring conditionnel, barres compactes | Medium |
 | `terminal.ts` | 11 | Unicode detection, stripAnsi | Trivial |
-| `score-color.ts` | 10 | Score → couleur chalk | Trivial |
+| `score-color.ts` | 10 | Supprimé depuis (e72e0f2) | — |
 | **Total** | **2 501** | | |
 
 ## Target Libraries
@@ -59,7 +59,6 @@
 | `guru-meditation.ts` | Easter egg with Amiga blink animation — unique personality, no lib equivalent |
 | `progress.ts` | Phrase rotation is a brand feature; ora wrapper is thin (~40 lines of actual logic) |
 | `results-table.ts` | Conditional coloring on cli-table3 is domain logic, not generic rendering |
-| `score-color.ts` | 10 lines, trivial lookup |
 | `terminal.ts` | 11 lines, trivial detection (but may be replaced by `string-width` import) |
 
 ## Migration Plan

@@ -70,7 +70,7 @@ Run a single test: `npx vitest run tests/scoring.test.ts`
 ## Security
 
 - **Node >= 20** required (`.nvmrc`)
-- Env vars used: `METRILLM_SUPABASE_URL`, `METRILLM_SUPABASE_ANON_KEY`, `OLLAMA_HOST` (targets non-default Ollama endpoints), `LM_STUDIO_BASE_URL`, `LLAMA_CPP_BASE_URL`, `MLX_LM_BASE_URL`, `VLLM_BASE_URL`, and the optional `LM_STUDIO_API_KEY`, `LLAMA_CPP_API_KEY`, `MLX_LM_API_KEY`, `VLLM_API_KEY`
+- Env vars used: `METRILLM_SUPABASE_URL`, `METRILLM_SUPABASE_ANON_KEY`, `OLLAMA_HOST` (targets non-default Ollama endpoints), `LM_STUDIO_BASE_URL`, `LLAMA_CPP_BASE_URL`, `MLX_LM_BASE_URL`, `VLLM_BASE_URL`, `METRILLM_PUBLIC_RESULT_BASE_URL`, `METRILLM_STREAM_STALL_TIMEOUT_MS`, `METRILLM_POSTHOG_KEY` (inlined at build time), and the optional `LM_STUDIO_API_KEY`, `LLAMA_CPP_API_KEY`, `MLX_LM_API_KEY`, `VLLM_API_KEY`
 - `src/benchmarks/coding.ts` runs LLM-generated code in a Node VM sandbox — changes require extra care
 
 ## Database

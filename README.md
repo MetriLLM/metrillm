@@ -53,13 +53,13 @@ metrillm bench
 
 ## Sharing and retries
 
-Sharing publishes the benchmark. If a response is lost, retry the same saved file with MCP’s `share_result`. For llama.cpp results, include `confirmPublic: true`. A matching run returns its original public link. Changing the nickname on a retry does not change attribution. A different result with the same identifier is rejected. An optional contact update can fail independently of the public result.
+Sharing publishes the benchmark. With `--json`, `bench` never uploads, even with `--share` or auto-share on. If a response is lost, retry the same saved file with MCP’s `share_result`. For llama.cpp results, include `confirmPublic: true`. A matching run returns its original public link. Changing the nickname on a retry does not change attribution. A different result with the same identifier is rejected. An optional contact update can fail independently of the public result.
 
 Self-hosted deployments need the [optional contact RPC](docs/self-hosted-contact.sql) to register a contact. It requires the existing benchmark_leads table with a unique email_hash and the anon role. Install it when missing. Before replacing the June implementation, back up and compare the function definition and grants. Anonymous retries leave the existing contact unchanged. Revoke anonymous execution if you need to suspend registrations. To undo a new installation, drop only the added function with signature `public.upsert_benchmark_lead(text, text, text)`. Benchmark uploads do not depend on contact storage.
 
 ## Offline document pilot (source checkout)
 
-This diagnostic uses two small, fixed record questions. It produces JSON with one excluded warmup and five attempts per question. It never uploads, opens a browser, runs update checks, or writes historical results. Standard `bench` may share automatically. For a standard run, `bench --no-share` prevents publication. It does not disable telemetry or update checks.
+This diagnostic uses two small, fixed record questions. It produces JSON with one excluded warmup and five attempts per question. It never uploads, opens a browser, runs update checks, or writes historical results. Standard `bench` may share automatically. For a standard run, `bench --no-share` prevents publication. It does not disable telemetry or update checks. Use `bench --no-telemetry` to turn telemetry off; the choice is saved.
 
 Build with `npm run build`. With a local Docker daemon and both images already installed (`ghcr.io/ggml-org/llama.cpp:server` and `node:20-bookworm-slim`), run `scripts/document-pilot.sh /absolute/path/to/model.gguf > report.json`. Use a trusted, single-file ChatML model. The script runs a CPU server with no external network, logs local image and model digests to stderr, then stops its own container. Docker must be able to mount the file. The report describes the container, not the physical host.
 
@@ -109,7 +109,7 @@ metrillm bench --share
 # CI/non-interactive mode
 metrillm bench --ci-no-menu --share
 
-# Force unload after the run (the default when benchmarking all models)
+# Force unload after the run (the default when benchmarking all models or with --ci-no-menu)
 metrillm bench --model gemma3:4b --unload-after-bench
 
 # Export results locally

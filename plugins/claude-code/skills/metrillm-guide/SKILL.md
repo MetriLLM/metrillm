@@ -48,6 +48,8 @@ metrillm bench --model <name> --share
 
 ## Verdict Scale
 
+Scores and verdicts are historical diagnostics. The /100 scale depends on the host, and reasoning item 43 has a wrong answer key ([erratum](https://github.com/MetriLLM/metrillm/blob/main/docs/corpus-audit.md)). The terminal output no longer prints a verdict; read `fitness.verdict` in the JSON.
+
 | Verdict | Score | Meaning |
 |---|---|---|
 | EXCELLENT | >= 80 | Fast and accurate — great fit for this hardware |

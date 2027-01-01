@@ -57,6 +57,8 @@ The benchmark produces a JSON result with:
 
 On llama.cpp, MLX-LM and vLLM, model memory is unavailable: do not read it as 0 GB.
 
+Scores and verdicts are historical diagnostics. The /100 scale depends on the host, and reasoning item 43 has a wrong answer key ([erratum](https://github.com/MetriLLM/metrillm/blob/main/docs/corpus-audit.md)). The terminal output no longer prints a verdict; read `fitness.verdict` in the JSON.
+
 Present the results in a clear, concise format. Highlight the verdict prominently.
 
 ### Step 4 — Compare (optional)

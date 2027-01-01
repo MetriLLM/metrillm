@@ -42,6 +42,18 @@ This folder contains tests that protect both correctness and user trust.
   - Tests JSON/CSV/Markdown exports.
   - Interest: ensures results are shareable and consumable by external tools.
 
+- `llama-cpp-client.test.ts` and `local-chat.test.ts`
+  - Tests the llama.cpp, MLX-LM and vLLM transport against loopback protocol behavior.
+  - Interest: a response from another model or a truncated stream must not be scored.
+
+- `uploader.test.ts`
+  - Tests upload rows, retries, consent and local-only backends.
+  - Interest: protects what gets published and keeps a retry from changing attribution.
+
+- `document-pilot.test.ts` and `score-v1.test.ts`
+  - Tests the offline document pilot and the Score v1 calculation.
+  - Interest: missing or unproven evidence must never earn credit.
+
 - `npm run test:e2e:smoke`
   - Runs a real Ollama smoke benchmark (default: perf-only on one local model, picks the smallest installed model unless `OLLAMA_SMOKE_MODEL` is set).
   - Interest: catches integration breakages between CLI flow, Ollama API, benchmark execution, and scoring output.
