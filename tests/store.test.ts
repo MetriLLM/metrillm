@@ -171,7 +171,7 @@ describe("store", () => {
   it("returns default config then persists config updates", async () => {
     const store = await import("../src/core/store.js");
     const defaultConfig = await store.loadConfig();
-    expect(defaultConfig.autoShare).toBe(true);
+    expect(defaultConfig.autoShare).toBe("ask");
 
     await store.saveConfig({ autoShare: "ask", autoSharePreferenceSet: true });
     const updated = await store.loadConfig();
@@ -227,15 +227,16 @@ describe("store", () => {
     expect(config.autoShare).toBe("ask");
   });
 
-  it("applies new default autoShare=true when key is missing", async () => {
+  it.each([
+    [{ telemetry: false }, "ask"],
+    [{ autoShare: true }, "ask"],
+    [{ autoShare: true, autoSharePreferenceSet: true }, true],
+  ])("shares automatically only when the user chose it: %j", async (saved, expected) => {
     const store = await import("../src/core/store.js");
-    const configPath = join(fakeHome, ".metrillm", "config.json");
     await mkdir(join(fakeHome, ".metrillm"), { recursive: true });
-    await writeFile(configPath, JSON.stringify({ telemetry: false }), "utf8");
+    await writeFile(join(fakeHome, ".metrillm", "config.json"), JSON.stringify(saved), "utf8");
 
-    const config = await store.loadConfig();
-    expect(config.autoShare).toBe(true);
-    expect(config.telemetry).toBe(false);
+    expect((await store.loadConfig()).autoShare).toBe(expected);
   });
 
   it("preserves explicit ask preference after the new default is introduced", async () => {

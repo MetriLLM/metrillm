@@ -636,7 +636,7 @@ function settingsMenuOptions(
     {
       label: `Telemetry: ${telemetryEnabled ? "ON" : "OFF"}`,
       value: "toggle-telemetry",
-      hint: telemetryEnabled ? "Disable anonymous usage stats." : "Enable anonymous usage stats.",
+      hint: telemetryEnabled ? "Disable usage stats." : "Enable usage stats.",
     },
     {
       label: "Back to main menu",

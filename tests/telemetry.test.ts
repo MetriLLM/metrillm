@@ -85,28 +85,39 @@ describe("telemetry", () => {
     expect(shutdownMock).toHaveBeenCalledTimes(1);
   });
 
-  it("shows notice only when telemetry consent is not set", async () => {
-    const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-
+  it("sends nothing until the user has agreed", async () => {
     loadConfigMock.mockResolvedValueOnce({});
-    const telemetryA = await import("../src/core/telemetry.js");
-    await telemetryA.showTelemetryNotice();
-    expect(consoleSpy).toHaveBeenCalledTimes(1);
+    const telemetry = await import("../src/core/telemetry.js");
 
-    vi.resetModules();
-    vi.clearAllMocks();
-    posthogCtorMock.mockImplementation(function MockPostHog(this: Record<string, unknown>) {
-      this.capture = captureMock;
-      this.shutdown = shutdownMock;
-    });
-    const consoleSpy2 = vi.spyOn(console, "log").mockImplementation(() => {});
+    await telemetry.trackEvent("bench_started", { model: "qwen" });
+    expect(captureMock).not.toHaveBeenCalled();
+  });
 
-    loadConfigMock.mockResolvedValueOnce({ telemetry: false });
-    const telemetryB = await import("../src/core/telemetry.js");
-    await telemetryB.showTelemetryNotice();
-    expect(consoleSpy2).not.toHaveBeenCalled();
+  it.each([["y", true], [" Yes ", true], ["", false], ["n", false]])(
+    "records the answer %j to the consent question",
+    async (answer, expected) => {
+      loadConfigMock.mockResolvedValue({});
+      const telemetry = await import("../src/core/telemetry.js");
 
-    consoleSpy.mockRestore();
-    consoleSpy2.mockRestore();
+      await telemetry.requestTelemetryConsent(async () => answer);
+      expect(saveConfigMock).toHaveBeenCalledWith({ telemetry: expected });
+    }
+  );
+
+  it("records nothing when the question goes unanswered", async () => {
+    loadConfigMock.mockResolvedValue({});
+    const telemetry = await import("../src/core/telemetry.js");
+
+    await telemetry.requestTelemetryConsent(async () => null);
+    expect(saveConfigMock).not.toHaveBeenCalled();
+  });
+
+  it("does not ask again once the user has chosen", async () => {
+    loadConfigMock.mockResolvedValue({ telemetry: false });
+    const telemetry = await import("../src/core/telemetry.js");
+    const ask = vi.fn(async () => "y");
+
+    await telemetry.requestTelemetryConsent(ask);
+    expect(ask).not.toHaveBeenCalled();
   });
 });

@@ -98,7 +98,8 @@ function parseChoiceFromKey(str: string, keyName?: string): ShareChoice | null {
 
 async function selectShareChoice(result: BenchResult): Promise<ShareChoice> {
   return new Promise((resolve) => {
-    let index = 0;
+    // "No" is preselected so that a stray or early Enter never publishes.
+    let index = SHARE_OPTIONS.findIndex((option) => option.value === "skip");
     let lastRenderedLines = 0;
     const previousRawMode = input.isTTY ? input.isRaw : false;
 

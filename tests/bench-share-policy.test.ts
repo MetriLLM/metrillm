@@ -31,7 +31,6 @@ const {
   warnMsgMock,
   successMsgMock,
   spinnerSucceedMock,
-  setTimeoutUnrefMock,
 } = vi.hoisted(() => ({
   listModelsMock: vi.fn(),
   resolveRuntimeModelMock: vi.fn(),
@@ -56,7 +55,6 @@ const {
   warnMsgMock: vi.fn(),
   successMsgMock: vi.fn(),
   spinnerSucceedMock: vi.fn(),
-  setTimeoutUnrefMock: vi.fn(),
 }));
 
 vi.mock("../src/core/runtime.js", () => ({
@@ -160,7 +158,7 @@ vi.mock("../src/utils.js", () => ({
 }));
 
 vi.mock("../src/core/telemetry.js", () => ({
-  showTelemetryNotice: vi.fn(async () => {}),
+  requestTelemetryConsent: vi.fn(async () => {}),
   trackBenchStarted: vi.fn(async () => {}),
   trackBenchCompleted: vi.fn(async () => {}),
   trackBenchShared: vi.fn(async () => {}),
@@ -284,11 +282,18 @@ describe("bench share policy", () => {
   it("shows a public URL for --share without ranks or llama.cpp telemetry", async () => {
     const telemetry = await import("../src/core/telemetry.js");
     getRuntimeNameMock.mockReturnValue("llama-cpp");
-    await benchCommand({ model: "test-model", share: true, setExitCode: false });
+    // With a terminal, only the llama.cpp rule keeps the consent question away.
+    const tty = [process.stdin.isTTY, process.stdout.isTTY];
+    process.stdin.isTTY = process.stdout.isTTY = true;
+    try {
+      await benchCommand({ model: "test-model", share: true, setExitCode: false });
+    } finally {
+      [process.stdin.isTTY, process.stdout.isTTY] = tty;
+    }
     expect(uploadBenchResultMock).toHaveBeenCalledWith(saveResultMock.mock.calls[0][0], { confirmPublic: true, skipRank: true });
     expect(spinnerSucceedMock).toHaveBeenCalledWith("Shared! https://example.test/result/id-1");
     expect(successMsgMock).not.toHaveBeenCalledWith(expect.stringMatching(/% globally|% on /));
-    expect(telemetry.showTelemetryNotice).not.toHaveBeenCalled();
+    expect(telemetry.requestTelemetryConsent).not.toHaveBeenCalled();
     expect(telemetry.trackBenchStarted).not.toHaveBeenCalled();
     expect(telemetry.trackBenchCompleted).not.toHaveBeenCalled();
     expect(telemetry.trackBenchShared).not.toHaveBeenCalled();
@@ -319,53 +324,40 @@ describe("bench share policy", () => {
     );
   });
 
-  it("unrefs the telemetry grace timer so standalone bench commands do not idle for 2 seconds", async () => {
-    const setTimeoutSpy = vi
-      .spyOn(globalThis, "setTimeout")
-      .mockImplementation(((handler: TimerHandler) => {
-        queueMicrotask(() => {
-          if (typeof handler === "function") {
-            handler();
-          }
-        });
-        return { unref: setTimeoutUnrefMock } as unknown as ReturnType<typeof setTimeout>;
-      }) as typeof setTimeout);
-
+  it("asks about usage stats in a terminal before the first event", async () => {
+    const telemetry = await import("../src/core/telemetry.js");
+    const tty = [process.stdin.isTTY, process.stdout.isTTY];
+    process.stdin.isTTY = process.stdout.isTTY = true;
     try {
-      await benchCommand({
-        model: "test-model",
-        perfOnly: true,
-        setExitCode: false,
-        ciNoMenu: false,
-      });
+      await benchCommand({ model: "test-model", perfOnly: true, setExitCode: false });
     } finally {
-      setTimeoutSpy.mockRestore();
+      [process.stdin.isTTY, process.stdout.isTTY] = tty;
     }
-
-    expect(setTimeoutUnrefMock).toHaveBeenCalledTimes(1);
+    const asked = vi.mocked(telemetry.requestTelemetryConsent).mock.invocationCallOrder[0];
+    expect(asked).toBeLessThan(vi.mocked(telemetry.trackBenchStarted).mock.invocationCallOrder[0]);
   });
 
-  it.each([true, undefined])("shares full Ollama results without ranking (share=%s)", async (share) => {
-    await benchCommand({
-      model: "test-model",
-      perfOnly: false,
-      share,
-      setExitCode: false,
-      ciNoMenu: false,
-    });
+  it("returns the results after 2 s when the telemetry flush hangs", async () => {
+    const telemetry = await import("../src/core/telemetry.js");
+    vi.mocked(telemetry.flushTelemetry).mockReturnValueOnce(new Promise(() => {}));
+    vi.useFakeTimers();
+    try {
+      const outcome = benchCommand({ model: "test-model", perfOnly: true, setExitCode: false });
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect((await outcome).results).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
-    expect(setRuntimeByNameMock).not.toHaveBeenCalled();
-    expect(uploadBenchResultMock).toHaveBeenCalledTimes(1);
-    expect(uploadBenchResultMock.mock.calls[0][1].skipRank).toBe(true);
-    const savedResult = saveResultMock.mock.calls[0]?.[0];
-    expect(savedResult?.modelInfo?.thinkingDetected).toBe(false);
-    expect(savedResult?.metadata?.benchmarkProfile).toMatchObject({
-      version: "v1",
-      sampling: { temperature: 0, topP: 1, seed: 42 },
-      thinkingMode: "disabled",
-      contextWindowTokens: null,
-      contextPolicy: "runtime-default",
-    });
+  it("does not idle once the telemetry flush is done", async () => {
+    vi.useFakeTimers();
+    try {
+      await benchCommand({ model: "test-model", perfOnly: true, setExitCode: false });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("forwards timeout overrides to performance and quality benchmarks", async () => {

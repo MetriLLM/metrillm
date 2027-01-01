@@ -175,8 +175,8 @@ program
   .option("--json", "Output results as JSON to stdout (no UI)")
   .option("--export <format>", "Export results: json | csv | md")
   .option("--out <dir>", "Export output directory (default: exports)")
-  .option("--telemetry", "Enable anonymous usage stats")
-  .option("--no-telemetry", "Disable anonymous usage stats")
+  .option("--telemetry", "Enable usage stats")
+  .option("--no-telemetry", "Disable usage stats")
   .action(async (opts) => {
     let backend: string | undefined;
     if (opts.backend !== undefined) {

@@ -28,7 +28,7 @@ function canPromptInteractively(): boolean {
   return Boolean(input.isTTY && output.isTTY && input.readable && !input.readableEnded);
 }
 
-async function askLine(prompt: string): Promise<string | null> {
+export async function askLine(prompt: string): Promise<string | null> {
   if (!input.readable || input.readableEnded) {
     return null;
   }
@@ -64,6 +64,11 @@ async function askLine(prompt: string): Promise<string | null> {
 
     input.once("end", onEnd);
     rl.once("close", onClose);
+    // readline swallows Ctrl+C; without this the run would carry on and publish.
+    rl.once("SIGINT", () => {
+      finish(null);
+      process.exit(130);
+    });
 
     rl.question(prompt, (answer) => {
       finish(answer);

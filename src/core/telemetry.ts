@@ -22,7 +22,7 @@ async function isEnabled(): Promise<boolean> {
   if (!POSTHOG_API_KEY) return false;
   if (consent !== undefined) return consent;
   const config = await loadConfig();
-  consent = config.telemetry !== false;
+  consent = config.telemetry === true;
   return consent;
 }
 
@@ -106,10 +106,23 @@ export async function flushTelemetry(): Promise<void> {
   client = null;
 }
 
-export async function showTelemetryNotice(): Promise<void> {
+/** Asks once whether usage stats may be sent. Without an answer they stay off. */
+export async function requestTelemetryConsent(
+  ask: (prompt: string) => Promise<string | null>
+): Promise<void> {
+  if (!POSTHOG_API_KEY) return;
   const config = await loadConfig();
   if (config.telemetry !== undefined) return;
-  console.log(
-    "Anonymous usage stats are enabled by default to help improve MetriLLM. Opt-out anytime: metrillm bench --no-telemetry"
-  );
+  const answer = await ask([
+    "Send usage stats to help improve MetriLLM?",
+    "Model name, hardware summary, score and speed, under an ID made from your CPU,",
+    "OS and architecture. Change it later with --telemetry or --no-telemetry.",
+    "Send them? [y/N] > ",
+  ].join("\n"));
+  if (answer === null) return;
+  try {
+    await saveTelemetryConsent(/^y(es)?$/i.test(answer.trim()));
+  } catch {
+    console.warn("Could not save your choice. Usage stats stay off.");
+  }
 }

@@ -29,9 +29,9 @@ import { stepHeader, errorMsg, warnMsg, infoMsg, createSpinner, successMsg } fro
 import { saveResult } from "../core/store.js";
 import { hasModelPath, uploadBenchResult } from "../core/uploader.js";
 import { promptShare } from "../ui/share-prompt.js";
-import { resolveSubmitterForShare } from "../ui/submitter-prompt.js";
+import { askLine, resolveSubmitterForShare } from "../ui/submitter-prompt.js";
 import { openUrl } from "../utils.js";
-import { showTelemetryNotice, trackBenchStarted, trackBenchCompleted, trackBenchShared, flushTelemetry } from "../core/telemetry.js";
+import { requestTelemetryConsent, trackBenchStarted, trackBenchCompleted, trackBenchShared, flushTelemetry } from "../core/telemetry.js";
 import { supportsUnicode } from "../ui/terminal.js";
 import { promptThinkingMode } from "../ui/thinking-prompt.js";
 import type { BenchResult, BenchEnvironment, HardwareInfo, ModelInfo, OllamaModel, QualityMetrics, RunMetadata } from "../types.js";
@@ -188,8 +188,10 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
     return { results: [], failedModels: modelNames };
   }
 
-  // Show one-time telemetry notice
-  if (!silent && allowTelemetry) await showTelemetryNotice();
+  // Ask about usage stats only when someone is there to answer.
+  if (allowTelemetry && !silent && !options.ciNoMenu && process.stdin.isTTY && process.stdout.isTTY) {
+    await requestTelemetryConsent(askLine);
+  }
 
   setRuntimeKeepAlive(options.keepAlive);
 
@@ -481,14 +483,16 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
       console.log(JSON.stringify(results, null, 2));
     }
 
-    // Fire-and-forget telemetry flush — do NOT await shutdown() as PostHog
-    // keeps the event loop alive indefinitely.  Give it 2 s then move on.
+    // PostHog's shutdown() can hang, so the flush gets 2 s at most. The timer
+    // stays referenced: with an unreferenced one and no client to flush, Node
+    // exited before the caller could export the results.
     if (allowTelemetry) {
-      flushTelemetry().catch(() => {});
-      await new Promise<void>((resolve) => {
-        const t = setTimeout(resolve, 2_000);
-        if (typeof t === "object" && "unref" in t) (t as NodeJS.Timeout).unref();
-      });
+      let grace: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        flushTelemetry().catch(() => {}),
+        new Promise<void>((resolve) => { grace = setTimeout(resolve, 2_000); }),
+      ]);
+      clearTimeout(grace);
     }
 
     return { results, failedModels, ...(localError ? { error: localError } : {}) };

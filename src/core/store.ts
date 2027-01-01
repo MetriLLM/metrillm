@@ -13,14 +13,14 @@ const CONFIG_PATH = join(BASE_DIR, "config.json");
 export interface MetriLLMConfig {
   autoShare: true | "ask"; // true = always share, "ask" = prompt every run
   autoSharePreferenceSet?: boolean; // true once the user explicitly chose their share preference
-  telemetry?: boolean;        // true = opt-in, false = opt-out, undefined = not yet decided
+  telemetry?: boolean;        // true = opt-in, false = opt-out, undefined = not yet asked (off)
   submitterNickname?: string;
   submitterEmail?: string;
   runtimeBackend?: RuntimeBackend;
 }
 
 const DEFAULT_CONFIG: MetriLLMConfig = {
-  autoShare: true,
+  autoShare: "ask",
 };
 
 async function ensureDirs(): Promise<void> {
@@ -32,31 +32,11 @@ function parseAutoShareConfig(
 ): Pick<MetriLLMConfig, "autoShare" | "autoSharePreferenceSet"> {
   const autoSharePreferenceSet = parsed.autoSharePreferenceSet === true;
 
-  if (parsed.autoShare === true) {
-    return {
-      autoShare: true,
-      autoSharePreferenceSet: autoSharePreferenceSet || undefined,
-    };
-  }
-
-  if (parsed.autoShare === "ask") {
-    return {
-      autoShare: "ask",
-      autoSharePreferenceSet: autoSharePreferenceSet || undefined,
-    };
-  }
-
-  if (parsed.autoShare === false) {
-    return {
-      autoShare: "ask",
-      autoSharePreferenceSet: autoSharePreferenceSet || undefined,
-    };
-  }
-
-  // Missing autoShare means no prior persisted preference:
-  // apply the new default for fresh installs.
+  // Earlier versions turned auto-share on by default, so a saved `true` only
+  // counts when the user made that choice.
   return {
-    autoShare: true,
+    autoShare: parsed.autoShare === true && autoSharePreferenceSet ? true : "ask",
+    autoSharePreferenceSet: autoSharePreferenceSet || undefined,
   };
 }
 

@@ -7,6 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- A benchmark result is published only after you agree, and the share prompt now preselects "No". Automatic sharing stays on only if your saved settings record that you chose it. Otherwise, including some older "Always share" choices, the CLI asks again, and a run without a terminal no longer publishes: add `--share` to scripts that relied on it.
+- Usage stats are off until you agree. The CLI asks once in an interactive `bench`; if you already chose with `--telemetry`, `--no-telemetry` or the settings, that choice is kept.
+
 ## [0.4.1] - 2027-01-01
 
 ### Fixed

@@ -218,24 +218,18 @@ describe("promptShare", () => {
   it("supports arrow navigation then Enter for always-share", async () => {
     const decision = await runInteractivePromptWithKeys([
       { str: "", key: { name: "down" } },
-      { str: "", key: { name: "down" } },
       { str: "\r", key: { name: "return" } },
     ]);
     expect(decision).toBe("share");
     expect(saveConfigMock).toHaveBeenCalledWith({ autoShare: true, autoSharePreferenceSet: true });
   });
 
-  it("accepts enter alias for validation key", async () => {
-    const decision = await runInteractivePromptWithKeys([
-      { str: "\r", key: { name: "enter" } },
-    ]);
-    expect(decision).toBe("share");
-  });
-
-  it("accepts numpad enter alias for validation key", async () => {
-    const decision = await runInteractivePromptWithKeys([
-      { str: "", key: { name: "numenter" } },
-    ]);
-    expect(decision).toBe("share");
+  it.each([
+    ["\r", "return"],
+    ["\r", "enter"],
+    ["", "numenter"],
+  ])("does not publish on Enter alone (%j, %s)", async (str, name) => {
+    const decision = await runInteractivePromptWithKeys([{ str, key: { name } }]);
+    expect(decision).toBe("skip");
   });
 });
