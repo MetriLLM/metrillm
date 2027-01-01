@@ -7,10 +7,20 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
 ### Changed
 
-- A benchmark result is published only after you agree, and the share prompt now preselects "No". Automatic sharing stays on only if your saved settings record that you chose it. Otherwise, including some older "Always share" choices, the CLI asks again, and a run without a terminal no longer publishes: add `--share` to scripts that relied on it.
-- Usage stats are off until you agree. The CLI asks once in an interactive `bench`; if you already chose with `--telemetry`, `--no-telemetry` or the settings, that choice is kept.
+The CLI now asks before it publishes a benchmark result or sends usage stats. If you already use it, two things change:
+
+- **You may be asked again.** Auto-share stays on only if your saved settings record that you chose it. Otherwise, including some older "Always share" choices, the share prompt comes back, with "No" preselected. If you never chose about usage stats, they are off until you answer a one-time question in an interactive `bench`.
+- **Scripts may need `--share`.** A run without a terminal no longer publishes unless you had chosen auto-share. Add `--share` to scripts that counted on the old default. As before, `--ci-no-menu` publishes only with `--share`, and `--json` never publishes.
+
+A choice you made with `--telemetry`, `--no-telemetry` or the settings is kept. The MCP server and runs without a terminal never ask about usage stats, and send them only if you agreed earlier. The MCP `share_result` tool still publishes as soon as it is called, so your assistant should ask you first.
+
+### Fixed
+
+- Ctrl+C at a benchmark profile question now stops the run. Before, it only closed the question, and the result could still be uploaded.
 
 ## [0.4.1] - 2027-01-01
 
