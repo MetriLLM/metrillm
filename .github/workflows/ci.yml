@@ -2,8 +2,12 @@ name: CI
 
 on:
   push:
+    # Markdown-only changes start no run; the local gates cover them.
+    paths-ignore: ['**.md']
     branches: ["**"]
   pull_request:
+    # Markdown-only changes start no run; the local gates cover them.
+    paths-ignore: ['**.md']
   workflow_dispatch:
     inputs:
       run_ollama_smoke:

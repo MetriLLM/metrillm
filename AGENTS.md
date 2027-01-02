@@ -81,7 +81,7 @@ Supabase (PostgreSQL) with RLS — public read + public insert, immutable rows. 
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`): typecheck + coverage + build + audit on every push/PR. Ollama smoke test is manual-only.
+GitHub Actions (`.github/workflows/ci.yml`): typecheck + coverage + build + audit on every push/PR that changes more than Markdown. Ollama smoke test is manual-only.
 
 **Important**: Root tests import code from `mcp/src/` — any dependency used there (e.g., `zod`) must also be listed in root `devDependencies`, because CI only runs `npm ci` at root level.
 
