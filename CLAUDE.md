@@ -34,7 +34,7 @@ Run a single test by name: `npx vitest run -t "test name pattern"`
 5. Compute scores → `src/scoring/` (performance-scorer, quality-scorer, fitness)
 6. Display results → `src/ui/` (tables, verdict, colors)
 7. Persist locally → `~/.metrillm/results/`
-8. Optional upload → Supabase via `src/core/uploader.ts`
+8. Optional upload → Supabase via `src/core/uploader.ts`, only with `--share`, a "yes" at the share prompt or saved auto-share (MCP: `share_result`)
 
 **Scoring system**:
 - Performance score (0-100): speed (50pts) + TTFT (20pts) + memory (30pts), hardware-adaptive tuning by profile (ENTRY/BALANCED/HIGH-END)
@@ -46,7 +46,7 @@ Run a single test by name: `npx vitest run -t "test name pattern"`
 - `src/benchmarks/` — Individual benchmark runners (performance + 6 quality categories)
 - `src/datasets/` — Ground truth JSON fixtures for quality evaluation
 - `src/scoring/` — Score computation and fitness verdict logic
-- `src/core/` — Infrastructure (runtime clients, hardware detection, storage, upload, export)
+- `src/core/` — Infrastructure (runtime clients, hardware detection, storage, upload, export, telemetry)
 - `src/ui/` — CLI output formatting (tables, spinners, menus, verdict display)
 - `src/commands/` — CLI command handlers (bench, list, document-pilot); the interactive menu is `src/ui/menu.ts`
 - `mcp/` — MCP server for IDE integration (separate `package.json`, published as `metrillm-mcp`)
@@ -62,7 +62,7 @@ The public leaderboard website lives in a separate repo: `MetriLLM/metrillm-web`
 
 ## Coding benchmark security
 
-`src/benchmarks/coding.ts` runs LLM-generated code in a Node VM sandbox with `strings: false, wasm: false`. Uses worker thread fallback. Changes to this file require extra care.
+`src/benchmarks/coding.ts` runs LLM-generated code in a Node VM sandbox with `strings: false, wasm: false`. The sandbox runs in a separate Node process by default. A worker thread is used only with `METRILLM_CODING_SANDBOX=worker`, or after two failed subprocess attempts when `METRILLM_CODING_ALLOW_WORKER_FALLBACK` is `true`. Changes to this file require extra care.
 
 ## Multi-runtime
 

@@ -26,10 +26,10 @@ src/
   index.ts          # Entry point — dispatches document-pilot, otherwise loads cli-main.ts
   cli-main.ts       # Commander.js CLI with interactive menu fallback
   types.ts          # Shared types (also used by companion website)
-tests/              # Vitest unit/regression tests (mirrors src/ structure)
+tests/              # Vitest unit/regression tests (flat *.test.ts files)
 mcp/                # MCP server for IDE integration (Claude Code, Cursor, etc.)
 plugins/            # IDE plugins (Claude Code, Cursor)
-scripts/            # Smoke/e2e helpers
+scripts/            # Smoke, document pilot, Homebrew and database helpers
 docs/               # Technical documentation
 ```
 

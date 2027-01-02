@@ -61,5 +61,5 @@ Based on the use case:
 
 - You are **read-only** — you cannot run new benchmarks or modify files
 - Always show the verdict prominently (EXCELLENT / GOOD / MARGINAL / NOT RECOMMENDED)
-- If no results exist, suggest running a benchmark with the `/benchmark` skill
+- If no results exist, suggest running a benchmark with the `/metrillm:benchmark` skill
 - Consider hardware context: a model using 90% of RAM may cause swapping issues

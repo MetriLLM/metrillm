@@ -87,6 +87,8 @@ Run a full benchmark (performance + quality) on a local model.
 
 With `perfOnly`, `globalScore` and `qualityScore` are `null`. With llama.cpp, MLX-LM and vLLM, `model` must be an ID returned by `list_models`, and `memoryUsedGB` and `memoryPercent` are `null`. MCP benchmarks are saved locally and never shared automatically.
 
+The server never asks about usage stats. The published package is built without a PostHog key, so it sends none unless `METRILLM_POSTHOG_KEY` is set in its environment, and then only for Ollama and LM Studio runs if you agreed earlier in the CLI.
+
 **Example response:**
 ```json
 {
@@ -121,14 +123,14 @@ Each entry holds `file`, `model`, `verdict`, `globalScore`, `tokensPerSecond` an
 
 ### `share_result`
 
-Publish a saved benchmark after the user agrees to share it. The tool returns its public URL. llama.cpp results are unranked and need a full (not `perfOnly`) run. MLX-LM and vLLM results are local only and are rejected.
+Publish a saved benchmark after the user agrees to share it. The tool publishes as soon as it is called, without a prompt of its own, so your assistant should ask you first. It returns the public URL. llama.cpp results are unranked and need a full (not `perfOnly`) run. MLX-LM and vLLM results are local only and are rejected.
 
 | Param | Type | Description |
 |---|---|---|
 | `resultFile` | `string` | Absolute path to the result JSON file inside `~/.metrillm/results/` |
 | `confirmPublic` | `boolean` | For llama.cpp results, set to `true` after the user agrees to publish this result |
 
-The response holds `id`, `url`, `alreadyShared` (`true` when this run was already published), `rankGlobalPct`, `rankCpuPct` and `totalCount`. Percentiles are `null` for unranked results.
+The response holds `id`, `url`, `alreadyShared` (`true` when this run was already published), `rankGlobalPct`, `rankCpuPct` and `totalCount`. Percentiles are `null` for unranked and performance-only results.
 
 Uses official MetriLLM upload defaults out of the box.
 

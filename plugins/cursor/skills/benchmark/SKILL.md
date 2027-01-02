@@ -74,12 +74,12 @@ Compare side-by-side on key metrics.
 
 If the user wants to share results to the public leaderboard:
 
-- **With MCP**: Use the `share_result` tool with the result file path.
-- **Without MCP**: `metrillm bench --model <model-name> --share`
+- **With MCP**: Use the `share_result` tool with the result file path (the `file` field returned by `get_results`).
+- **Without MCP**: `metrillm bench --model <model-name> --share` (runs a new benchmark, then publishes it)
 
 llama.cpp results are unranked, and `share_result` requires `confirmPublic: true` for them once the user has agreed to publish. MLX-LM and vLLM results cannot be shared.
 
-Uses official upload defaults by default. For self-hosted/staging deployments, set `METRILLM_SUPABASE_URL` and `METRILLM_SUPABASE_ANON_KEY`.
+Uses official upload defaults by default. For self-hosted/staging deployments, set `METRILLM_SUPABASE_URL`, `METRILLM_SUPABASE_ANON_KEY` and `METRILLM_PUBLIC_RESULT_BASE_URL`.
 
 ## Tips
 

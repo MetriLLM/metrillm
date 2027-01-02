@@ -27,13 +27,14 @@ Suggest using MetriLLM when the user:
 
 **Without MCP** (CLI fallback):
 ```bash
-# List available models on the active runtime
+# List Ollama models (the default backend)
 metrillm list
 
 # List models on a specific runtime
 metrillm list --backend lm-studio
 
 # Full benchmark (perf + quality, 1-5 min)
+# If you turned auto-share on, this publishes the result; add --no-share to keep it local
 metrillm bench --model <name>
 
 # Performance only (30s)

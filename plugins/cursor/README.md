@@ -40,8 +40,8 @@ Or install from the Cursor marketplace when available.
 
 The MCP server exposes 4 tools:
 - `list_models` — List available models from a runtime (`runtime`, default `ollama`)
-- `run_benchmark` — Run a benchmark (with optional `perfOnly` flag)
-- `get_results` — Retrieve previous results (with optional model filter)
+- `run_benchmark` — Run a benchmark (optional `runtime`, `perfOnly` and `thinking`)
+- `get_results` — Retrieve previous results (optional `runtime` and model filter)
 - `share_result` — Publish a saved result and return its URL (llama.cpp results are unranked)
 
 ### Auto-suggestion

@@ -50,6 +50,10 @@ This folder contains tests that protect both correctness and user trust.
   - Tests upload rows, retries, consent and local-only backends.
   - Interest: protects what gets published and keeps a retry from changing attribution.
 
+- `bench-share-policy.test.ts`, `share-prompt.test.ts`, `store.test.ts` and `telemetry.test.ts`
+  - Tests when a result is published and when usage stats are sent, including saved settings from earlier versions.
+  - Interest: a missing choice must never count as a yes.
+
 - `document-pilot.test.ts` and `score-v1.test.ts`
   - Tests the offline document pilot and the Score v1 calculation.
   - Interest: missing or unproven evidence must never earn credit.

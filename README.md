@@ -53,7 +53,13 @@ metrillm bench
 
 ## Sharing and retries
 
-Sharing publishes the benchmark, and only with your agreement. After a full interactive benchmark the CLI asks, unless you chose "Always share" or turned auto-share on in the settings. `--share` publishes without asking. With `--json`, `bench` never uploads, even with `--share` or auto-share on. If a response is lost, retry the same saved file with MCP’s `share_result`. For llama.cpp results, include `confirmPublic: true`. A matching run returns its original public link. Changing the nickname on a retry does not change attribution. A different result with the same identifier is rejected. An optional contact update can fail independently of the public result.
+Sharing publishes the benchmark, and only with your agreement. After a full interactive benchmark on Ollama or LM Studio, the CLI asks, with "No" preselected. Choosing "Always share" or turning auto-share on in the settings records your agreement: later full runs on these two backends publish without asking, including runs without a terminal. `--share` publishes without asking. Without `--share`, `--no-share` and `--ci-no-menu` keep a run local. With `--json`, `bench` never uploads, even with `--share` or auto-share on.
+
+The public record holds the full benchmark result, hardware included. When you share from the prompt, auto-share included, the CLI adds your benchmark profile and offers to create one if you have none. The nickname is public. The email is stored as a private contact, and a hash of it goes with the result: the official leaderboard keeps that hash private, while another server publishes it unless its database removes it. `--share` and MCP add no profile.
+
+Usage stats are off until you agree. An interactive `bench` on Ollama or LM Studio asks once. Change your answer with `--telemetry`, `--no-telemetry` or the settings menu. [Security design](SECURITY.md#security-design) lists what is sent.
+
+If a response is lost, retry the same saved file with MCP’s `share_result`. For llama.cpp results, include `confirmPublic: true`. A matching run returns its original public link. Changing the nickname on a retry does not change attribution. A different result with the same identifier is rejected. An optional contact update can fail independently of the public result.
 
 Self-hosted deployments need the [optional contact RPC](docs/self-hosted-contact.sql) to register a contact. It requires the existing benchmark_leads table with a unique email_hash and the anon role. Install it when missing. Before replacing the June implementation, back up and compare the function definition and grants. Anonymous retries leave the existing contact unchanged. Revoke anonymous execution if you need to suspend registrations. To undo a new installation, drop only the added function with signature `public.upsert_benchmark_lead(text, text, text)`. Benchmark uploads do not depend on contact storage.
 
@@ -301,7 +307,7 @@ The tap formula lives in `Formula/metrillm.rb`.
 ./scripts/update-homebrew-formula.sh
 
 # Or pin a specific version
-./scripts/update-homebrew-formula.sh 0.2.1
+./scripts/update-homebrew-formula.sh X.Y.Z
 ```
 
 After updating the formula, commit and push so users can install/update with:

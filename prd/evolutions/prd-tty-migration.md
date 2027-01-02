@@ -167,6 +167,7 @@ const nickname = await text({
 | Scope | Replace custom arrow menu + shortcuts (~120 lines) with `select()` |
 | Risk | Medium — current implementation has numpad shortcuts (1/2/3, y/n/a) that clack doesn't natively support. Options: (a) accept clack's standard UX, (b) wrap clack with a keypress listener for shortcuts. |
 | Decision | Accept clack's standard navigation (arrows + enter). The y/n/a shortcuts are nice-to-have but not critical — users already have arrows. |
+| Constraint | "No" doit rester présélectionné (`initialValue: "skip"`) et Ctrl+C doit arrêter le run, pour qu'aucune publication ne parte sans accord. |
 | Lines saved | ~120 |
 | Tests impacted | `share-prompt.test.ts` — needs mock adapter |
 
