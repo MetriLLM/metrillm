@@ -11,6 +11,7 @@ import {
   getRuntimeModelInstallHint,
   setRuntimeByName,
 } from "../../src/core/runtime.js";
+import { loadConfig } from "../../src/core/store.js";
 import { benchCommand } from "../../src/commands/bench.js";
 import { uploadBenchResult } from "../../src/core/uploader.js";
 import {
@@ -155,6 +156,7 @@ export async function handleRunBenchmark(
     thinking: args.thinking,
     json: true, // suppress all UI output
     share: false, // never auto-share from MCP
+    telemetry: (await loadConfig()).telemetry === true,
     setExitCode: false,
   });
 

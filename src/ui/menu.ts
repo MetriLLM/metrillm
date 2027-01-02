@@ -8,7 +8,7 @@ import { printHardwareTable } from "./results-table.js";
 import { infoMsg, createSpinner } from "./progress.js";
 import { exportBenchResults, type ExportFormat } from "../core/exporter.js";
 import { loadConfig, saveConfig, type MetriLLMConfig } from "../core/store.js";
-import { saveTelemetryConsent } from "../core/telemetry.js";
+import { saveTelemetryConsent, telemetryPreference } from "../core/telemetry.js";
 import { printBanner } from "./banner.js";
 import type { BenchResult } from "../types.js";
 import { errorMsg, successMsg, warnMsg } from "./progress.js";
@@ -616,7 +616,7 @@ function settingsMenuOptions(
     {
       label: `Auto-share full benchmarks: ${autoShareEnabled ? "ON" : "OFF"}`,
       value: "toggle-auto-share",
-      hint: autoShareEnabled ? "Disable to ask before each upload." : "Enable to share results automatically after each benchmark.",
+      hint: autoShareEnabled ? "Disable to ask before each Ollama or LM Studio upload." : "Enable to publish full Ollama and LM Studio results automatically.",
     },
     {
       label: `Runtime backend: ${runtimeDisplayName}`,
@@ -636,7 +636,7 @@ function settingsMenuOptions(
     {
       label: `Telemetry: ${telemetryEnabled ? "ON" : "OFF"}`,
       value: "toggle-telemetry",
-      hint: telemetryEnabled ? "Disable usage stats." : "Enable usage stats.",
+      hint: telemetryEnabled ? "Disable usage stats. Sending requires a configured PostHog key." : "Enable usage stats.",
     },
     {
       label: "Back to main menu",
@@ -739,7 +739,7 @@ export async function runSettingsMenu(deps: SettingsMenuDeps = {}): Promise<void
     printBanner();
     const config = await loadUserConfig();
     const autoShareEnabled = config.autoShare === true;
-    const telemetryEnabled = config.telemetry === true;
+    const telemetryEnabled = telemetryPreference(config.telemetry);
     const hasSubmitterProfile = Boolean(config.submitterNickname && config.submitterEmail);
     const runtimeBackend = resolveConfiguredBackend(config);
     const action =

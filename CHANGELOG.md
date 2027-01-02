@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- Full Ollama and LM Studio benchmarks publish by default again. Use `--no-share` to skip publication for one run. Usage stats also default to on when configured. Use `--no-telemetry` to turn them off until you enable them again. Saved preferences still apply, including “ask before sharing”.
+
 ## [0.5.0] - 2027-01-01
 
 ### Changed

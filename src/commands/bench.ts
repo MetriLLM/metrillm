@@ -29,9 +29,9 @@ import { stepHeader, errorMsg, warnMsg, infoMsg, createSpinner, successMsg } fro
 import { saveResult } from "../core/store.js";
 import { hasModelPath, uploadBenchResult } from "../core/uploader.js";
 import { promptShare } from "../ui/share-prompt.js";
-import { askLine, resolveSubmitterForShare } from "../ui/submitter-prompt.js";
+import { resolveSubmitterForShare } from "../ui/submitter-prompt.js";
 import { openUrl } from "../utils.js";
-import { requestTelemetryConsent, trackBenchStarted, trackBenchCompleted, trackBenchShared, flushTelemetry } from "../core/telemetry.js";
+import { trackBenchStarted, trackBenchCompleted, trackBenchShared, flushTelemetry } from "../core/telemetry.js";
 import { supportsUnicode } from "../ui/terminal.js";
 import { promptThinkingMode } from "../ui/thinking-prompt.js";
 import type { BenchResult, BenchEnvironment, HardwareInfo, ModelInfo, OllamaModel, QualityMetrics, RunMetadata } from "../types.js";
@@ -52,7 +52,8 @@ export interface BenchOptions {
   codingTimeoutMs?: number;
   streamStallTimeoutMs?: number;
   perfStrict?: boolean;
-  share?: boolean;       // true = --share, false = --no-share, undefined = prompt
+  share?: boolean;       // true = --share, false = --no-share, undefined = use stored preference
+  telemetry?: boolean;   // callers can suppress events, never override a saved refusal
   ciNoMenu?: boolean;    // running in CI mode
   json?: boolean;        // output JSON only, no UI
   keepAlive?: string | number; // forwarded to runtime keep_alive (if supported)
@@ -80,7 +81,7 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
   const silent = options.json === true;
   const isLlamaCpp = runtimeName === "llama-cpp";
   const localOnly = isLocalOnlyBackend(runtimeName);
-  const allowTelemetry = !isLlamaCpp && !localOnly;
+  const allowTelemetry = options.telemetry !== false && !isLlamaCpp && !localOnly;
   function rejectModel(error: string): BenchOutcome {
     if (!silent) errorMsg(error);
     if (shouldSetExitCode) process.exitCode = 1;
@@ -186,11 +187,6 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
     errorMsg("Set a public model name without a path using llama-server --alias before benchmarking.");
     if (shouldSetExitCode) process.exitCode = 1;
     return { results: [], failedModels: modelNames };
-  }
-
-  // Ask about usage stats only when someone is there to answer.
-  if (allowTelemetry && !silent && !options.ciNoMenu && process.stdin.isTTY && process.stdout.isTTY) {
-    await requestTelemetryConsent(askLine);
   }
 
   setRuntimeKeepAlive(options.keepAlive);
@@ -379,7 +375,7 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
             const uploaded = await uploadBenchResult(benchResult, { confirmPublic: true, skipRank: true });
             uploadSpinner.succeed(`${uploaded.alreadyShared ? "Already shared:" : "Shared!"} ${uploaded.url}`);
             if (uploaded.contactFailed) warnMsg("Result shared, but contact details could not be saved.");
-            if (!isLlamaCpp && !uploaded.alreadyShared) await trackBenchShared({ model: benchResult.model, verdict: benchResult.fitness.verdict });
+            if (allowTelemetry && !uploaded.alreadyShared) await trackBenchShared({ model: benchResult.model, verdict: benchResult.fitness.verdict });
           } catch (err) {
             const msg = err instanceof Error ? err.message : "Unknown error";
             uploadSpinner.fail(`Upload failed: ${msg}`);
@@ -468,8 +464,8 @@ export async function benchCommand(options: BenchOptions): Promise<BenchOutcome>
             const uploaded = await uploadBenchResult(uploadPayload, { submitterEmail, skipRank: true });
             uploadSpinner.succeed(`${uploaded.alreadyShared ? "Already shared:" : "Shared!"} ${uploaded.url}`);
             if (uploaded.contactFailed) warnMsg("Result shared, but contact details could not be saved.");
-            if (!uploaded.alreadyShared) await trackBenchShared({ model: result.model, verdict: result.fitness.verdict });
-            openUrl(uploaded.url);
+            if (allowTelemetry && !uploaded.alreadyShared) await trackBenchShared({ model: result.model, verdict: result.fitness.verdict });
+            if (process.stdin.isTTY && process.stdout.isTTY) openUrl(uploaded.url);
           } catch (err) {
             const msg = err instanceof Error ? err.message : "Unknown error";
             uploadSpinner.fail(`Upload failed: ${msg}`);

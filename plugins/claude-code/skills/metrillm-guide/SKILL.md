@@ -34,7 +34,7 @@ metrillm list
 metrillm list --backend lm-studio
 
 # Full benchmark (perf + quality, 1-5 min)
-# If you turned auto-share on, this publishes the result; add --no-share to keep it local
+# Full Ollama and LM Studio runs publish by default. Add --no-share for a local result.
 metrillm bench --model <name>
 
 # Performance only (30s)

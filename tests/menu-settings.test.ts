@@ -40,8 +40,8 @@ describe("runSettingsMenu", () => {
     expect(waitForAcknowledge).toHaveBeenCalledTimes(1);
   });
 
-  it("toggles telemetry via telemetry consent helper", async () => {
-    const config: MetriLLMConfig = { autoShare: true, telemetry: false };
+  it.each([undefined, false])("toggles the displayed telemetry preference from %s", async (telemetry) => {
+    const config: MetriLLMConfig = { autoShare: true, telemetry };
     const sequence = ["toggle-telemetry", "back"] as const;
     let idx = 0;
 
@@ -59,7 +59,8 @@ describe("runSettingsMenu", () => {
       waitForAcknowledge,
     });
 
-    expect(saveTelemetryPref).toHaveBeenCalledWith(true);
+    expect(selectSettingsAction).toHaveBeenCalledWith(true, telemetry !== false, false, "ollama");
+    expect(saveTelemetryPref).toHaveBeenCalledWith(telemetry === false);
     expect(saveUserConfig).not.toHaveBeenCalled();
     expect(waitForAcknowledge).toHaveBeenCalledTimes(1);
   });

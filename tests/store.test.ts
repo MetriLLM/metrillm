@@ -168,15 +168,19 @@ describe("store", () => {
     expect(loaded).toContainEqual(second);
   });
 
-  it("returns default config then persists config updates", async () => {
+  it("shares by default without a terminal but skips after saving ask", async () => {
     const store = await import("../src/core/store.js");
-    const defaultConfig = await store.loadConfig();
-    expect(defaultConfig.autoShare).toBe("ask");
-
-    await store.saveConfig({ autoShare: "ask", autoSharePreferenceSet: true });
-    const updated = await store.loadConfig();
-    expect(updated.autoShare).toBe("ask");
-    expect(updated.autoSharePreferenceSet).toBe(true);
+    const { promptShare } = await import("../src/ui/share-prompt.js");
+    const tty = process.stdout.isTTY;
+    process.stdout.isTTY = false;
+    try {
+      expect(await promptShare(sampleResult())).toBe("share");
+      await store.saveConfig({ autoShare: "ask", autoSharePreferenceSet: true });
+      expect(await promptShare(sampleResult())).toBe("skip");
+      expect((await store.loadConfig()).autoSharePreferenceSet).toBe(true);
+    } finally {
+      process.stdout.isTTY = tty;
+    }
   });
 
   it("normalizes and keeps submitter profile when valid", async () => {
@@ -228,10 +232,10 @@ describe("store", () => {
   });
 
   it.each([
-    [{ telemetry: false }, "ask"],
-    [{ autoShare: true }, "ask"],
+    [{ telemetry: false }, true],
+    [{ autoShare: true }, true],
     [{ autoShare: true, autoSharePreferenceSet: true }, true],
-  ])("shares automatically only when the user chose it: %j", async (saved, expected) => {
+  ])("resolves saved sharing preferences independently of telemetry: %j", async (saved, expected) => {
     const store = await import("../src/core/store.js");
     await mkdir(join(fakeHome, ".metrillm"), { recursive: true });
     await writeFile(join(fakeHome, ".metrillm", "config.json"), JSON.stringify(saved), "utf8");
@@ -251,6 +255,13 @@ describe("store", () => {
     const config = await store.loadConfig();
     expect(config.autoShare).toBe("ask");
     expect(config.autoSharePreferenceSet).toBe(true);
+  });
+
+  it("keeps both channels off when preferences cannot be decoded", async () => {
+    const store = await import("../src/core/store.js");
+    await mkdir(join(fakeHome, ".metrillm"), { recursive: true });
+    await writeFile(join(fakeHome, ".metrillm", "config.json"), "{");
+    expect(await store.loadConfig()).toMatchObject({ autoShare: "ask", telemetry: false });
   });
 
   it("ignores malformed result files", async () => {

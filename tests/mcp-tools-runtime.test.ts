@@ -30,6 +30,8 @@ vi.mock("../src/core/runtime.js", () => ({
   getRuntimeModelInstallHint: getRuntimeModelInstallHintMock,
 }));
 
+vi.mock("../src/core/store.js", () => ({ loadConfig: async () => ({}) }));
+
 vi.mock("../src/commands/bench.js", () => ({
   benchCommand: benchCommandMock,
 }));
@@ -165,6 +167,7 @@ describe("mcp tools runtime support", () => {
         perfOnly: false,
         json: true,
         share: false,
+        telemetry: false,
         setExitCode: false,
       })
     );
@@ -212,6 +215,7 @@ describe("mcp tools runtime support", () => {
         perfOnly: true,
         json: true,
         share: false,
+        telemetry: false,
         setExitCode: false,
       })
     );

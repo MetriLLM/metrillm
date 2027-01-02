@@ -166,7 +166,7 @@ program
   )
   .option("--perf-strict", "Fail immediately if any performance prompt fails")
   .option("--share", "Publish results and print a public URL (llama.cpp results are unranked)")
-  .option("--no-share", "Skip the share prompt entirely")
+  .option("--no-share", "Keep this result local (full Ollama and LM Studio runs publish by default)")
   .option("--keep-alive <duration>", "Runtime keep_alive value (seconds or duration string, e.g. 2m)")
   .option("--unload-after-bench", "Unload model(s) after benchmark completion")
   .option("--no-unload-after-bench", "Do not unload model(s) after benchmark completion")
@@ -176,7 +176,7 @@ program
   .option("--export <format>", "Export results: json | csv | md")
   .option("--out <dir>", "Export output directory (default: exports)")
   .option("--telemetry", "Enable usage stats")
-  .option("--no-telemetry", "Disable usage stats")
+  .option("--no-telemetry", "Disable usage stats for this and future runs")
   .action(async (opts) => {
     let backend: string | undefined;
     if (opts.backend !== undefined) {
@@ -297,6 +297,7 @@ program
       streamStallTimeoutMs: streamStallTimeoutMs ?? undefined,
       perfStrict: Boolean(opts.perfStrict),
       share: shareOption,
+      telemetry: opts.telemetry,
       ciNoMenu: hasCiNoMenuFlag(process.argv.slice(2)),
       json: Boolean(opts.json),
       keepAlive: keepAlive ?? undefined,

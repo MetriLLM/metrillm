@@ -34,7 +34,7 @@ Run a single test by name: `npx vitest run -t "test name pattern"`
 5. Compute scores → `src/scoring/` (performance-scorer, quality-scorer, fitness)
 6. Display results → `src/ui/` (tables, verdict, colors)
 7. Persist locally → `~/.metrillm/results/`
-8. Optional upload → Supabase via `src/core/uploader.ts`, only with `--share`, a "yes" at the share prompt or saved auto-share (MCP: `share_result`)
+8. Optional upload → Supabase via `src/core/uploader.ts`, automatic for full Ollama and LM Studio CLI runs unless disabled or excluded by the mode (MCP: `share_result`)
 
 **Scoring system**:
 - Performance score (0-100): speed (50pts) + TTFT (20pts) + memory (30pts), hardware-adaptive tuning by profile (ENTRY/BALANCED/HIGH-END)

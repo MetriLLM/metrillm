@@ -17,6 +17,8 @@ npm install -g metrillm@latest
 metrillm bench
 ```
 
+Full Ollama and LM Studio runs publish by default. To keep the result local and turn off usage stats, run `metrillm bench --no-share --no-telemetry`. The telemetry setting persists.
+
 <p align="center">
   <img src="docs/images/cli1.png" width="48%" alt="MetriLLM CLI — interactive menu" />
   <img src="docs/images/cli2.png" width="48%" alt="MetriLLM CLI — hardware detection" />
@@ -53,11 +55,11 @@ metrillm bench
 
 ## Sharing and retries
 
-Sharing publishes the benchmark, and only with your agreement. After a full interactive benchmark on Ollama or LM Studio, the CLI asks, with "No" preselected. Choosing "Always share" or turning auto-share on in the settings records your agreement: later full runs on these two backends publish without asking, including runs without a terminal. `--share` publishes without asking. Without `--share`, `--no-share` and `--ci-no-menu` keep a run local. With `--json`, `bench` never uploads, even with `--share` or auto-share on.
+Full Ollama and LM Studio runs publish automatically, even without a terminal. Use `--no-share` for one run or turn off auto-share in Settings to ask before each upload. With that preference, pressing Enter skips publication and scripts without a terminal skip it too. Existing choices still apply. Use `--share` to publish explicitly, including with `--ci-no-menu`. Neither `--json` nor `--perf-only` uploads results.
 
 The public record holds the full benchmark result, hardware included. When you share from the prompt, auto-share included, the CLI adds your benchmark profile and offers to create one if you have none. The nickname is public. The email is stored as a private contact, and a hash of it goes with the result: the official leaderboard keeps that hash private, while another server publishes it unless its database removes it. `--share` and MCP add no profile.
 
-Usage stats are off until you agree. An interactive `bench` on Ollama or LM Studio asks once. Change your answer with `--telemetry`, `--no-telemetry` or the settings menu. [Security design](SECURITY.md#security-design) lists what is sent.
+Ollama and LM Studio send usage stats by default when a PostHog key is configured, including with `--no-share`, `--ci-no-menu`, `--json` or `--perf-only`. Change this setting with `--telemetry`, `--no-telemetry` or Settings. [Security design](SECURITY.md#security-design) lists what is sent.
 
 If a response is lost, retry the same saved file with MCP’s `share_result`. For llama.cpp results, include `confirmPublic: true`. A matching run returns its original public link. Changing the nickname on a retry does not change attribution. A different result with the same identifier is rejected. An optional contact update can fail independently of the public result.
 
@@ -65,7 +67,7 @@ Self-hosted deployments need the [optional contact RPC](docs/self-hosted-contact
 
 ## Offline document pilot (source checkout)
 
-This diagnostic uses two small, fixed record questions. It produces JSON with one excluded warmup and five attempts per question. It never uploads, opens a browser, runs update checks, or writes historical results. Standard `bench` publishes a result only with your agreement, and `bench --no-share` skips the question. Usage stats stay off until you agree; `--no-share` does not change that choice or the update check.
+This diagnostic uses two small, fixed record questions. It produces JSON with one excluded warmup and five attempts per question. It never uploads, opens a browser, runs update checks, or writes historical results. Standard `bench --no-share` skips the upload without changing usage stats or the update check.
 
 Build with `npm run build`. With a local Docker daemon and both images already installed (`ghcr.io/ggml-org/llama.cpp:server` and `node:20-bookworm-slim`), run `scripts/document-pilot.sh /absolute/path/to/model.gguf > report.json`. Use a trusted, single-file ChatML model. The script runs a CPU server with no external network, logs local image and model digests to stderr, then stops its own container. Docker must be able to mount the file. The report describes the container, not the physical host.
 

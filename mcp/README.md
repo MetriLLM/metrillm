@@ -87,7 +87,7 @@ Run a full benchmark (performance + quality) on a local model.
 
 With `perfOnly`, `globalScore` and `qualityScore` are `null`. With llama.cpp, MLX-LM and vLLM, `model` must be an ID returned by `list_models`, and `memoryUsedGB` and `memoryPercent` are `null`. MCP benchmarks are saved locally and never shared automatically.
 
-The server never asks about usage stats. The published package is built without a PostHog key, so it sends none unless `METRILLM_POSTHOG_KEY` is set in its environment, and then only for Ollama and LM Studio runs if you agreed earlier in the CLI.
+The server never asks about usage stats. The published package is built without a PostHog key, so it sends none unless `METRILLM_POSTHOG_KEY` is set in its environment, and then only for Ollama and LM Studio runs if you enabled telemetry explicitly in the CLI.
 
 **Example response:**
 ```json

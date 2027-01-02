@@ -13,15 +13,13 @@ const CONFIG_PATH = join(BASE_DIR, "config.json");
 export interface MetriLLMConfig {
   autoShare: true | "ask"; // true = always share, "ask" = prompt every run
   autoSharePreferenceSet?: boolean; // true once the user explicitly chose their share preference
-  telemetry?: boolean;        // true = opt-in, false = opt-out, undefined = not yet asked (off)
+  telemetry?: boolean;        // true = opt-in, false = opt-out, undefined = enabled by default
   submitterNickname?: string;
   submitterEmail?: string;
   runtimeBackend?: RuntimeBackend;
 }
 
-const DEFAULT_CONFIG: MetriLLMConfig = {
-  autoShare: "ask",
-};
+const UNREADABLE_CONFIG: MetriLLMConfig = { autoShare: "ask", telemetry: false };
 
 async function ensureDirs(): Promise<void> {
   await mkdir(RESULTS_DIR, { recursive: true });
@@ -32,10 +30,9 @@ function parseAutoShareConfig(
 ): Pick<MetriLLMConfig, "autoShare" | "autoSharePreferenceSet"> {
   const autoSharePreferenceSet = parsed.autoSharePreferenceSet === true;
 
-  // Earlier versions turned auto-share on by default, so a saved `true` only
-  // counts when the user made that choice.
+  // An unmarked "ask" can still be a saved preference from an older client.
   return {
-    autoShare: parsed.autoShare === true && autoSharePreferenceSet ? true : "ask",
+    autoShare: parsed.autoShare === undefined || parsed.autoShare === true ? true : "ask",
     autoSharePreferenceSet: autoSharePreferenceSet || undefined,
   };
 }
@@ -85,8 +82,11 @@ export async function loadConfig(): Promise<MetriLLMConfig> {
   try {
     const content = await readFile(CONFIG_PATH, "utf8");
     const parsed = JSON.parse(content) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ...UNREADABLE_CONFIG };
+    }
     const autoShareConfig = parseAutoShareConfig(parsed);
-    const telemetry = typeof parsed.telemetry === "boolean" ? parsed.telemetry : undefined;
+    const telemetry = parsed.telemetry === undefined ? undefined : parsed.telemetry === true;
     const submitterNickname = typeof parsed.submitterNickname === "string"
       && isValidNickname(parsed.submitterNickname)
       ? normalizeNickname(parsed.submitterNickname)
@@ -97,15 +97,16 @@ export async function loadConfig(): Promise<MetriLLMConfig> {
       : undefined;
     const runtimeBackend = parseRuntimeBackend(parsed.runtimeBackend);
     return {
-      ...DEFAULT_CONFIG,
       ...autoShareConfig,
       telemetry,
       submitterNickname,
       submitterEmail,
       runtimeBackend,
     };
-  } catch {
-    return { ...DEFAULT_CONFIG };
+  } catch (error) {
+    // An unreadable preference file may contain an opt-out.
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { autoShare: true };
+    return { ...UNREADABLE_CONFIG };
   }
 }
 

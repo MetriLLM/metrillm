@@ -91,6 +91,8 @@ async function main(): Promise<void> {
   const outcome = await benchCommand({
     model: selectedModel,
     perfOnly: !runFullBench,
+    share: false,
+    telemetry: false,
     setExitCode: false,
   });
 

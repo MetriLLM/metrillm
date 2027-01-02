@@ -158,7 +158,6 @@ vi.mock("../src/utils.js", () => ({
 }));
 
 vi.mock("../src/core/telemetry.js", () => ({
-  requestTelemetryConsent: vi.fn(async () => {}),
   trackBenchStarted: vi.fn(async () => {}),
   trackBenchCompleted: vi.fn(async () => {}),
   trackBenchShared: vi.fn(async () => {}),
@@ -271,6 +270,36 @@ describe("bench share policy", () => {
     expect(runPerformanceBenchMock).not.toHaveBeenCalled();
   });
 
+  it("keeps telemetry disabled for the whole run even when publishing", async () => {
+    const telemetry = await import("../src/core/telemetry.js");
+    await benchCommand({ model: "test-model", telemetry: false, share: true, setExitCode: false });
+    expect(uploadBenchResultMock).toHaveBeenCalledOnce();
+    expect(telemetry.trackBenchStarted).not.toHaveBeenCalled();
+    expect(telemetry.trackBenchCompleted).not.toHaveBeenCalled();
+    expect(telemetry.trackBenchShared).not.toHaveBeenCalled();
+  });
+
+  it("publishes without opening a browser in scripts", async () => {
+    const tty = process.stdout.isTTY;
+    process.stdout.isTTY = false;
+    try {
+      await benchCommand({ model: "test-model", setExitCode: false });
+    } finally {
+      process.stdout.isTTY = tty;
+    }
+    expect(uploadBenchResultMock).toHaveBeenCalledOnce();
+    expect(openUrlMock).not.toHaveBeenCalled();
+  });
+
+  it.each([{ share: false }, { ciNoMenu: true }, { json: true }])(
+    "suppresses automatic publication for %j",
+    async options => {
+      await benchCommand({ model: "test-model", setExitCode: false, ...options });
+      expect(saveResultMock).toHaveBeenCalled();
+      expect(uploadBenchResultMock).not.toHaveBeenCalled();
+    },
+  );
+
   it("keeps llama.cpp runs local unless --share is passed", async () => {
     getRuntimeNameMock.mockReturnValue("llama-cpp");
     await benchCommand({ model: "test-model", setExitCode: false });
@@ -282,18 +311,10 @@ describe("bench share policy", () => {
   it("shows a public URL for --share without ranks or llama.cpp telemetry", async () => {
     const telemetry = await import("../src/core/telemetry.js");
     getRuntimeNameMock.mockReturnValue("llama-cpp");
-    // With a terminal, only the llama.cpp rule keeps the consent question away.
-    const tty = [process.stdin.isTTY, process.stdout.isTTY];
-    process.stdin.isTTY = process.stdout.isTTY = true;
-    try {
-      await benchCommand({ model: "test-model", share: true, setExitCode: false });
-    } finally {
-      [process.stdin.isTTY, process.stdout.isTTY] = tty;
-    }
+    await benchCommand({ model: "test-model", share: true, setExitCode: false });
     expect(uploadBenchResultMock).toHaveBeenCalledWith(saveResultMock.mock.calls[0][0], { confirmPublic: true, skipRank: true });
     expect(spinnerSucceedMock).toHaveBeenCalledWith("Shared! https://example.test/result/id-1");
     expect(successMsgMock).not.toHaveBeenCalledWith(expect.stringMatching(/% globally|% on /));
-    expect(telemetry.requestTelemetryConsent).not.toHaveBeenCalled();
     expect(telemetry.trackBenchStarted).not.toHaveBeenCalled();
     expect(telemetry.trackBenchCompleted).not.toHaveBeenCalled();
     expect(telemetry.trackBenchShared).not.toHaveBeenCalled();
@@ -322,19 +343,6 @@ describe("bench share policy", () => {
     expect(warnMsgMock).toHaveBeenCalledWith(
       "Sharing is not available in performance-only mode. Run a full benchmark to upload results."
     );
-  });
-
-  it("asks about usage stats in a terminal before the first event", async () => {
-    const telemetry = await import("../src/core/telemetry.js");
-    const tty = [process.stdin.isTTY, process.stdout.isTTY];
-    process.stdin.isTTY = process.stdout.isTTY = true;
-    try {
-      await benchCommand({ model: "test-model", perfOnly: true, setExitCode: false });
-    } finally {
-      [process.stdin.isTTY, process.stdout.isTTY] = tty;
-    }
-    const asked = vi.mocked(telemetry.requestTelemetryConsent).mock.invocationCallOrder[0];
-    expect(asked).toBeLessThan(vi.mocked(telemetry.trackBenchStarted).mock.invocationCallOrder[0]);
   });
 
   it("returns the results after 2 s when the telemetry flush hangs", async () => {
