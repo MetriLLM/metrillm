@@ -78,12 +78,16 @@ export async function loadResults(): Promise<BenchResult[]> {
   }
 }
 
-export async function loadConfig(): Promise<MetriLLMConfig> {
+// A file that disappears during a prompt is not a fresh installation.
+let configSeen = false;
+
+export async function loadConfig(mode?: "update"): Promise<MetriLLMConfig> {
   try {
     const content = await readFile(CONFIG_PATH, "utf8");
+    configSeen = true;
     const parsed = JSON.parse(content) as Record<string, unknown>;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return { ...UNREADABLE_CONFIG };
+      throw new Error("Invalid settings file.");
     }
     const autoShareConfig = parseAutoShareConfig(parsed);
     const telemetry = parsed.telemetry === undefined ? undefined : parsed.telemetry === true;
@@ -105,7 +109,9 @@ export async function loadConfig(): Promise<MetriLLMConfig> {
     };
   } catch (error) {
     // An unreadable preference file may contain an opt-out.
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { autoShare: true };
+    if (!configSeen && (error as NodeJS.ErrnoException).code === "ENOENT") return { autoShare: true };
+    configSeen = true;
+    if (mode === "update") throw new Error("Could not read settings. No changes saved.");
     return { ...UNREADABLE_CONFIG };
   }
 }
@@ -116,6 +122,7 @@ export async function saveConfig(config: MetriLLMConfig): Promise<void> {
   try {
     await writeFile(temporary, JSON.stringify(config, null, 2), { mode: 0o600, flag: "wx" });
     await rename(temporary, CONFIG_PATH);
+    configSeen = true;
   } catch (error) {
     await unlink(temporary).catch(() => {});
     throw error;

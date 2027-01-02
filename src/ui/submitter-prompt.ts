@@ -20,7 +20,7 @@ export interface ShareSubmitter {
 
 interface SubmitterPromptDeps {
   askLine?: (prompt: string) => Promise<string | null>;
-  loadUserConfig?: () => Promise<MetriLLMConfig>;
+  loadUserConfig?: typeof loadConfig;
   saveUserConfig?: (config: MetriLLMConfig) => Promise<void>;
 }
 
@@ -162,7 +162,7 @@ export async function resolveSubmitterForShare(
   }
 
   await saveUserConfig({
-    ...config,
+    ...await loadUserConfig("update"),
     submitterNickname: profile.nickname,
     submitterEmail: profile.email,
   });
@@ -192,7 +192,7 @@ export async function promptAndSaveSubmitterProfile(
   }
 
   await saveUserConfig({
-    ...config,
+    ...await loadUserConfig("update"),
     submitterNickname: profile.nickname,
     submitterEmail: profile.email,
   });

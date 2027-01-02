@@ -10,8 +10,8 @@ import { runSettingsMenu } from "../src/ui/menu.js";
 import type { MetriLLMConfig } from "../src/core/store.js";
 
 describe("runSettingsMenu", () => {
-  it("toggles auto-share and persists to config", async () => {
-    let config: MetriLLMConfig = { autoShare: "ask", autoSharePreferenceSet: true, telemetry: false };
+  it("preserves an opt-out saved elsewhere while the settings menu is open", async () => {
+    let config: MetriLLMConfig = { autoShare: "ask", autoSharePreferenceSet: true, telemetry: true };
     const sequence = ["toggle-auto-share", "back"] as const;
     let idx = 0;
 
@@ -20,7 +20,10 @@ describe("runSettingsMenu", () => {
       config = next;
     });
     const saveTelemetryPref = vi.fn(async (_value: boolean) => {});
-    const selectSettingsAction = vi.fn(async () => sequence[idx++] ?? null);
+    const selectSettingsAction = vi.fn(async () => {
+      if (idx === 0) config = { ...config, telemetry: false };
+      return sequence[idx++] ?? null;
+    });
     const waitForAcknowledge = vi.fn(async () => {});
 
     await runSettingsMenu({

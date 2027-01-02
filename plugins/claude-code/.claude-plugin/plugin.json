@@ -1,6 +1,6 @@
 {
   "name": "metrillm",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Benchmark local LLM models — performance, quality & hardware fitness verdict",
   "author": {
     "name": "Cyril Guilleminot",

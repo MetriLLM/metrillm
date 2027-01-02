@@ -177,7 +177,7 @@ export async function promptShare(
   const choice = await (deps.selectChoice ?? selectShareChoice)(result);
 
   if (choice === "always") {
-    await saveConfig({ ...config, autoShare: true, autoSharePreferenceSet: true });
+    await saveConfig({ ...await loadConfig("update"), autoShare: true, autoSharePreferenceSet: true });
     return "share";
   }
   if (choice === "skip") {

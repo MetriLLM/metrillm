@@ -34,7 +34,7 @@ function getClient(): PostHog {
 }
 
 export async function saveTelemetryConsent(value: boolean): Promise<void> {
-  const config = await loadConfig();
+  const config = await loadConfig("update");
   config.telemetry = value;
   await saveConfig(config);
 }

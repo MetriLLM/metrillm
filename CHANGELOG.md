@@ -7,9 +7,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-02
+
 ### Changed
 
 - Full Ollama and LM Studio benchmarks publish by default again. Use `--no-share` to skip publication for one run. Usage stats also default to on when configured. Use `--no-telemetry` to turn them off until you enable them again. Saved preferences still apply, including “ask before sharing”.
+- Scripts without a terminal can publish results. Auto-share includes hardware, measurements and model answers. If you have a saved profile, it also publishes your nickname and sends your email for private contact on the official site. Explicit `--share` omits the profile. The CLI prints the link without opening a browser. Use `--ci-no-menu` to require explicit `--share`, or `--json` to suppress uploads entirely. Both modes can still send usage stats.
+
+### Fixed
+
+- Ctrl+C at the thinking mode prompt stops the benchmark before publication. The CLI checks your telemetry preference before each event and reloads settings before saving changes from a prompt.
 
 ## [0.5.0] - 2027-01-01
 

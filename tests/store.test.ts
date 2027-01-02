@@ -264,6 +264,17 @@ describe("store", () => {
     expect(await store.loadConfig()).toMatchObject({ autoShare: "ask", telemetry: false });
   });
 
+  it.each(["removed", "corrupt"])("refuses to replace a %s settings file during a prompt", async state => {
+    const store = await import("../src/core/store.js");
+    await store.saveConfig({ autoShare: "ask", telemetry: false });
+    await store.loadConfig();
+    const path = join(fakeHome, ".metrillm", "config.json");
+    if (state === "removed") await rm(path);
+    else await writeFile(path, "{");
+    await expect(store.loadConfig("update")).rejects.toThrow();
+    expect(await store.loadConfig()).toMatchObject({ autoShare: "ask", telemetry: false });
+  });
+
   it("ignores malformed result files", async () => {
     const store = await import("../src/core/store.js");
     const path = await store.saveResult(sampleResult("mixtral:8x7b"));

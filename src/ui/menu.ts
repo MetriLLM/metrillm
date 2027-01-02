@@ -585,7 +585,7 @@ export type SettingsSelection =
   | null;
 
 interface SettingsMenuDeps {
-  loadUserConfig?: () => Promise<MetriLLMConfig>;
+  loadUserConfig?: typeof loadConfig;
   saveUserConfig?: (config: MetriLLMConfig) => Promise<void>;
   saveTelemetryPref?: (value: boolean) => Promise<void>;
   selectSettingsAction?: (
@@ -758,7 +758,7 @@ export async function runSettingsMenu(deps: SettingsMenuDeps = {}): Promise<void
       const nextAutoShare: MetriLLMConfig["autoShare"] = autoShareEnabled ? "ask" : true;
       try {
         await saveUserConfig({
-          ...config,
+          ...await loadUserConfig("update"),
           autoShare: nextAutoShare,
           autoSharePreferenceSet: true,
         });
@@ -782,7 +782,7 @@ export async function runSettingsMenu(deps: SettingsMenuDeps = {}): Promise<void
         continue;
       }
       try {
-        await saveUserConfig({ ...config, runtimeBackend: selectedBackend });
+        await saveUserConfig({ ...await loadUserConfig("update"), runtimeBackend: selectedBackend });
         successMsg(`Runtime backend set to ${getRuntimeDisplayName(selectedBackend)}.`);
       } catch (err) {
         errorMsg("Could not update runtime backend setting.");
@@ -814,7 +814,7 @@ export async function runSettingsMenu(deps: SettingsMenuDeps = {}): Promise<void
       } else {
         try {
           await saveUserConfig({
-            ...config,
+            ...await loadUserConfig("update"),
             submitterNickname: undefined,
             submitterEmail: undefined,
           });
